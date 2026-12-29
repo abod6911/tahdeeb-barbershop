@@ -1,0 +1,145 @@
+import React, { Suspense, lazy, useCallback, useState } from 'react';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
+import { CheckCircle2 } from 'lucide-react';
+import { BookingProvider, useBooking } from './context/BookingContext';
+import { TooltipProvider } from './components/Tooltip';
+import { Navbar } from './components/Navbar';
+import { MobileBottomNav } from './components/MobileBottomNav';
+import { Footer } from './components/Footer';
+import { CookieConsentBanner } from './components/CookieConsentBanner';
+import {
+  CinematicLogoIntro,
+  shouldPlayIntro,
+} from './components/common/CinematicLogoIntro';
+import { HomePage } from './pages/HomePage';
+import { usePageMeta } from './hooks/usePageMeta';
+
+const ExplorePage = lazy(() =>
+  import('./pages/ExplorePage').then((m) => ({ default: m.ExplorePage }))
+);
+const BarbersPage = lazy(() =>
+  import('./pages/BarbersPage').then((m) => ({ default: m.BarbersPage }))
+);
+const BookingPage = lazy(() =>
+  import('./pages/BookingPage').then((m) => ({ default: m.BookingPage }))
+);
+const MyBookingsPage = lazy(() =>
+  import('./pages/MyBookingsPage').then((m) => ({ default: m.MyBookingsPage }))
+);
+const AdminPage = lazy(() =>
+  import('./pages/AdminPage').then((m) => ({ default: m.AdminPage }))
+);
+const PrivacyPage = lazy(() =>
+  import('./pages/PrivacyPage').then((m) => ({ default: m.PrivacyPage }))
+);
+const TermsPage = lazy(() =>
+  import('./pages/TermsPage').then((m) => ({ default: m.TermsPage }))
+);
+const NotFoundPage = lazy(() =>
+  import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage }))
+);
+
+const PageFallback: React.FC = () => (
+  <div className="mx-auto max-w-7xl px-5 py-16 sm:px-6 lg:px-8">
+    <div className="h-10 w-56 rounded-full bg-[var(--bg-surface)]" />
+    <div className="mt-4 h-5 w-96 max-w-full rounded-full bg-[var(--bg-surface)]/70" />
+    <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      {[1, 2, 3].map((i) => (
+        <div key={i} className="h-80 rounded-3xl bg-[var(--bg-surface)]" />
+      ))}
+    </div>
+  </div>
+);
+
+const AppShell: React.FC = () => {
+  const { activeTab, lastConfirmedBooking, language, toastMessage } = useBooking();
+  // Synchronous check avoids any flash of main UI before #050505 intro mounts
+  const [introActive, setIntroActive] = useState<boolean>(() => shouldPlayIntro());
+
+  const handleIntroComplete = useCallback(() => {
+    setIntroActive(false);
+  }, []);
+
+  usePageMeta(activeTab, language);
+
+  const renderPage = () => {
+    switch (activeTab) {
+      case 'home':
+        return <HomePage />;
+      case 'explore':
+        return <ExplorePage />;
+      case 'barbers':
+        return <BarbersPage />;
+      case 'book':
+        return <BookingPage />;
+      case 'bookings':
+        return <MyBookingsPage />;
+      case 'admin':
+        return <AdminPage />;
+      case 'privacy':
+        return <PrivacyPage />;
+      case 'terms':
+        return <TermsPage />;
+      default:
+        return <NotFoundPage />;
+    }
+  };
+
+  const hideFooterOnMobileCheckout = activeTab === 'book' && !lastConfirmedBooking;
+
+  return (
+    <div className="app-atmosphere flex min-h-screen w-full flex-col bg-[var(--bg-page)] text-[var(--text-primary)]">
+      {introActive && <CinematicLogoIntro onComplete={handleIntroComplete} />}
+
+      <Navbar hideBrandMark={introActive} />
+
+      <main className="w-full flex-1">
+        <motion.div
+          key={activeTab}
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.16, ease: [0.32, 0.72, 0, 1] }}
+          className="w-full"
+        >
+          <Suspense fallback={<PageFallback />}>{renderPage()}</Suspense>
+        </motion.div>
+      </main>
+
+      <div className={hideFooterOnMobileCheckout ? 'hidden lg:block' : ''}>
+        <Footer />
+      </div>
+
+      <MobileBottomNav />
+      {!introActive && <CookieConsentBanner />}
+
+      <AnimatePresence>
+        {toastMessage && (
+          <motion.div
+            role="status"
+            aria-live="polite"
+            initial={{ opacity: 0, y: -28 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -28 }}
+            transition={{ duration: 0.25, ease: [0.32, 0.72, 0, 1] }}
+            className="toast-surface fixed top-20 inset-x-4 z-[95] mx-auto flex w-fit max-w-md items-center gap-2.5 rounded-full px-5 py-3 text-xs font-semibold sm:text-sm"
+          >
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" strokeWidth={1.8} />
+            <span>{toastMessage}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+};
+
+export default function App() {
+  return (
+    <MotionConfig reducedMotion="user">
+      <TooltipProvider>
+        <BookingProvider>
+          <AppShell />
+        </BookingProvider>
+      </TooltipProvider>
+    </MotionConfig>
+  );
+}

@@ -1,0 +1,266 @@
+import React, { useMemo, useState } from 'react';
+import { Award, Calendar, Clock, Globe, Scissors, Star } from 'lucide-react';
+import { useBooking } from '../context/BookingContext';
+import { CATEGORY_LABELS, DAY_NAMES_SHORT, UI_TEXT } from '../data/translations';
+import { ServiceCategory } from '../types/booking';
+import {
+  formatTimeDisplay,
+  getNextAvailableSlot,
+  getTodayLocal,
+  isBarberWorkingOnDate,
+} from '../utils/slotEngine';
+import { LuxuryImage } from '../components/LuxuryImage';
+import { BarberProfileModal } from '../components/BarberProfileModal';
+
+const SPECIALTY_FILTERS: ServiceCategory[] = ['all', 'skin-fade', 'beard', 'haircuts', 'vip'];
+
+export const BarbersPage: React.FC = () => {
+  const { language, barbers, branches, bookings, manualBlocks, startBookingWithBarber } =
+    useBooking();
+
+  const [specialty, setSpecialty] = useState<ServiceCategory>('all');
+  const [branchFilter, setBranchFilter] = useState<string>('all');
+  const [profileBarberId, setProfileBarberId] = useState<string | null>(null);
+
+  const today = getTodayLocal();
+
+  const filteredBarbers = useMemo(() => {
+    return barbers.filter((b) => {
+      const specOk = specialty === 'all' || b.specialtyTag === specialty;
+      const brOk = branchFilter === 'all' || b.branchIds.includes(branchFilter);
+      return specOk && brOk;
+    });
+  }, [barbers, specialty, branchFilter]);
+
+  const activeProfileBarber = useMemo(
+    () => barbers.find((b) => b.id === profileBarberId) ?? null,
+    [barbers, profileBarberId]
+  );
+
+  return (
+    <div className="mx-auto max-w-7xl px-5 pb-24 pt-12 sm:px-6 lg:px-8 lg:pt-16">
+      <div className="mb-10 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <h1 className="font-display text-4xl font-extrabold text-[var(--text-primary)] sm:text-5xl">
+            {UI_TEXT.barbers.title[language]}
+          </h1>
+          <p className="mt-2.5 max-w-xl text-sm text-[var(--text-secondary)] sm:text-base">
+            {UI_TEXT.barbers.subtitle[language]}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setBranchFilter('all')}
+            className={`min-h-[42px] rounded-full px-4 text-xs font-semibold ${
+              branchFilter === 'all'
+                ? 'bg-[var(--text-primary)] text-[var(--bg-page)]'
+                : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            {UI_TEXT.barbers.allBranches[language]}
+          </button>
+          {branches.map((br) => (
+            <button
+              key={br.id}
+              type="button"
+              onClick={() => setBranchFilter(br.id)}
+              className={`min-h-[42px] rounded-full px-4 text-xs font-semibold ${
+                branchFilter === br.id
+                  ? 'bg-[var(--text-primary)] text-[var(--bg-page)]'
+                  : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {br.name[language]}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="no-scrollbar mb-12 flex gap-2.5 overflow-x-auto pb-1">
+        {SPECIALTY_FILTERS.map((cat) => {
+          const active = specialty === cat;
+          return (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setSpecialty(cat)}
+              className={`min-h-[42px] shrink-0 rounded-full px-5 text-sm font-medium ${
+                active
+                  ? 'bg-[#A92616] text-white'
+                  : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {cat === 'all'
+                ? UI_TEXT.barbers.allSpecialties[language]
+                : CATEGORY_LABELS[cat][language]}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="grid grid-cols-1 gap-7 md:grid-cols-2 lg:grid-cols-3">
+        {filteredBarbers.map((barber) => {
+          const worksToday = isBarberWorkingOnDate(barber, today);
+          const nextSlot = getNextAvailableSlot(barber, bookings, manualBlocks, 30);
+          return (
+            <div
+              key={barber.id}
+              className="surface-card group flex flex-col overflow-hidden rounded-3xl"
+            >
+              <div
+                onClick={() => setProfileBarberId(barber.id)}
+                className="relative aspect-[4/4.3] w-full cursor-pointer overflow-hidden"
+              >
+                <LuxuryImage
+                  src={barber.avatar}
+                  alt={`${barber.name[language]} — ${barber.title[language]}`}
+                  width={600}
+                  height={645}
+                  containerClassName="h-full w-full"
+                  className="object-cover object-top transition-transform duration-700 group-hover:scale-105"
+                />
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0"
+                  style={{
+                    background:
+                      'linear-gradient(to top, rgba(11,11,13,0.92) 8%, rgba(11,11,13,0.35) 45%, transparent 78%)',
+                  }}
+                />
+
+                <div className="absolute top-4 inset-x-4 flex items-center justify-between gap-2">
+                  {nextSlot?.isToday ? (
+                    <span className="inline-flex items-center rounded-full bg-emerald-950/80 px-3 py-1 text-[11px] font-semibold text-emerald-300 backdrop-blur-md">
+                      {UI_TEXT.barbers.availableToday[language]}{' '}
+                      {formatTimeDisplay(nextSlot.time, language)}
+                    </span>
+                  ) : !worksToday ? (
+                    <span className="rounded-full bg-black/70 px-3 py-1 text-[11px] font-medium text-[#D0D0D8] backdrop-blur-md">
+                      {UI_TEXT.home.offToday[language]}
+                    </span>
+                  ) : (
+                    <span className="rounded-full bg-amber-950/75 px-3 py-1 text-[11px] font-medium text-amber-300 backdrop-blur-md">
+                      {UI_TEXT.home.fullyBookedToday[language]}
+                    </span>
+                  )}
+
+                  <span className="inline-flex items-center gap-1 rounded-full bg-black/60 px-2.5 py-1 text-xs font-bold text-white backdrop-blur-md">
+                    <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" strokeWidth={1.6} />
+                    {barber.rating.toFixed(1)}
+                  </span>
+                </div>
+
+                <div className="absolute bottom-4 inset-x-5">
+                  <p className="text-xs font-semibold text-[#F27263]">{barber.title[language]}</p>
+                  <h2 className="font-display text-2xl font-bold text-white">
+                    {barber.name[language]}
+                  </h2>
+                  <p className="mt-0.5 text-xs text-[#D0D0D8]">{barber.specialty[language]}</p>
+                </div>
+              </div>
+
+              <div className="flex flex-1 flex-col gap-4 p-6">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)]">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3 py-1 text-[var(--text-primary)]">
+                    <Award className="h-3.5 w-3.5 text-[var(--accent-text)]" strokeWidth={1.6} />
+                    {barber.experienceYears} {UI_TEXT.barbers.yearsExp[language]}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3 py-1">
+                    <Globe className="h-3.5 w-3.5" strokeWidth={1.6} />
+                    {barber.languages.map((l) => l[language]).join(', ')}
+                  </span>
+                </div>
+
+                <div className="space-y-2 rounded-2xl bg-[var(--bg-subtle)] p-3.5 text-xs">
+                  <div className="flex items-center justify-between text-[var(--text-secondary)]">
+                    <span className="flex items-center gap-1.5">
+                      <Calendar className="h-3.5 w-3.5" strokeWidth={1.6} />
+                      {UI_TEXT.barbers.workingDays[language]}
+                    </span>
+                    <span className="flex items-center gap-1 text-[var(--text-primary)]">
+                      <Clock className="h-3 w-3 text-[var(--text-muted)]" strokeWidth={1.6} />
+                      {formatTimeDisplay(barber.shiftStart, language)} –{' '}
+                      {formatTimeDisplay(barber.shiftEnd, language)}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {DAY_NAMES_SHORT.map((d, idx) => {
+                      const active = barber.workingDays.includes(idx);
+                      return (
+                        <span
+                          key={idx}
+                          className={`rounded-md px-2 py-0.5 text-[10px] font-medium ${
+                            active
+                              ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'
+                              : 'text-[var(--text-muted)] line-through opacity-50'
+                          }`}
+                        >
+                          {d[language]}
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <p className="mb-2 text-[11px] font-semibold text-[var(--text-muted)]">
+                    {UI_TEXT.barbers.portfolio[language]}
+                  </p>
+                  <div className="grid grid-cols-3 gap-2">
+                    {barber.portfolio.map((img, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        aria-label={
+                          language === 'ar'
+                            ? `معاينة عمل ${i + 1} للحلاق ${barber.name.ar}`
+                            : `Preview work ${i + 1} by ${barber.name.en}`
+                        }
+                        onClick={() => setProfileBarberId(barber.id)}
+                        className="aspect-square overflow-hidden rounded-xl"
+                      >
+                        <LuxuryImage
+                          src={img}
+                          alt={`${barber.name[language]} portfolio sample ${i + 1}`}
+                          width={240}
+                          height={240}
+                          containerClassName="h-full w-full"
+                          className="object-cover transition-transform duration-500 hover:scale-110"
+                        />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="mt-auto flex items-center gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setProfileBarberId(barber.id)}
+                    className="min-h-[44px] rounded-full bg-[var(--bg-elevated)] px-4 text-xs font-semibold text-[var(--text-primary)] hover:opacity-90"
+                  >
+                    {UI_TEXT.barbers.viewProfile[language]}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => startBookingWithBarber(barber.id)}
+                    className="cta-primary flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-xs font-bold"
+                  >
+                    <Scissors className="h-3.5 w-3.5" strokeWidth={1.6} />
+                    {UI_TEXT.barbers.bookWith[language]} {barber.name[language].split(' ')[0]}
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <BarberProfileModal
+        barber={activeProfileBarber}
+        onClose={() => setProfileBarberId(null)}
+      />
+    </div>
+  );
+};

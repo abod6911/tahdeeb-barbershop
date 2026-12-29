@@ -1,0 +1,804 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import {
+  AppNotification,
+  AppTab,
+  Barber,
+  Booking,
+  BookingDraft,
+  BookingStatus,
+  Branch,
+  Language,
+  ManualSlotBlock,
+  ServiceItem,
+  StyleItem,
+  ThemeMode,
+  UserProfile,
+} from '../types/booking';
+import {
+  BARBERS,
+  BRANCHES,
+  DEFAULT_USER_PROFILE,
+  generateInitialSeedBookings,
+  INITIAL_NOTIFICATIONS,
+  SERVICES,
+  STYLES,
+} from '../data/seedData';
+import {
+  getBarberDaySlots,
+  getMergedAnyBarberSlots,
+  getTodayLocal,
+} from '../utils/slotEngine';
+import { generateBookingRef } from '../utils/calendarAndShare';
+import { pathToTab, TAB_PATHS } from '../hooks/usePageMeta';
+import { initAnalyticsIfConfigured, trackEvent, trackPageView } from '../utils/analytics';
+import {
+  FieldErrors,
+  recordSubmissionTimestamp,
+  validateBookingForm,
+} from '../utils/validation';
+
+const STORAGE_KEY = 'groomer_app_state_v1';
+
+interface PersistedState {
+  language: Language;
+  theme: ThemeMode;
+  selectedBranchId: string;
+  bookings: Booking[];
+  manualBlocks: ManualSlotBlock[];
+  userProfile: UserProfile;
+  notifications: AppNotification[];
+}
+
+const createInitialDraft = (profile: UserProfile): BookingDraft => ({
+  step: 1,
+  serviceIds: [],
+  styleId: undefined,
+  barberId: 'any',
+  date: getTodayLocal(),
+  startTime: null,
+  customerName: profile.name,
+  customerPhone: profile.phone,
+  notes: '',
+  paymentMethod: 'shop',
+  reschedulingBookingId: null,
+});
+
+const loadPersistedState = (): PersistedState => {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<PersistedState>;
+      if (parsed.bookings && Array.isArray(parsed.bookings)) {
+        return {
+          language: parsed.language === 'en' ? 'en' : 'ar',
+          theme: parsed.theme === 'light' ? 'light' : 'dark',
+          selectedBranchId:
+            parsed.selectedBranchId && BRANCHES.some((b) => b.id === parsed.selectedBranchId)
+              ? parsed.selectedBranchId
+              : BRANCHES[0].id,
+          bookings: parsed.bookings,
+          manualBlocks: Array.isArray(parsed.manualBlocks) ? parsed.manualBlocks : [],
+          userProfile: parsed.userProfile ?? DEFAULT_USER_PROFILE,
+          notifications: Array.isArray(parsed.notifications)
+            ? parsed.notifications
+            : INITIAL_NOTIFICATIONS,
+        };
+      }
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return {
+    language: 'ar',
+    theme: 'dark',
+    selectedBranchId: BRANCHES[0].id,
+    bookings: generateInitialSeedBookings(),
+    manualBlocks: [],
+    userProfile: DEFAULT_USER_PROFILE,
+    notifications: INITIAL_NOTIFICATIONS,
+  };
+};
+
+export interface ConfirmResult {
+  ok: boolean;
+  error?:
+    | 'missing_services'
+    | 'missing_slot'
+    | 'slot_unavailable'
+    | 'invalid_name'
+    | 'invalid_phone'
+    | 'rate_limit'
+    | 'spam_blocked';
+  fieldErrors?: FieldErrors;
+  booking?: Booking;
+}
+
+interface BookingContextValue {
+  language: Language;
+  dir: 'rtl' | 'ltr';
+  theme: ThemeMode;
+  activeTab: AppTab;
+  selectedBranchId: string;
+  selectedBranch: Branch;
+  branches: Branch[];
+  barbers: Barber[];
+  services: ServiceItem[];
+  styles: StyleItem[];
+  bookings: Booking[];
+  userBookings: Booking[];
+  upcomingUserCount: number;
+  manualBlocks: ManualSlotBlock[];
+  userProfile: UserProfile;
+  notifications: AppNotification[];
+  unreadCount: number;
+  bookingDraft: BookingDraft;
+  lastConfirmedBooking: Booking | null;
+  draftTotalDuration: number;
+  draftTotalPrice: number;
+  draftServices: ServiceItem[];
+  toastMessage: string | null;
+  cookieSettingsOpen: boolean;
+
+  setLanguage: (lang: Language) => void;
+  toggleLanguage: () => void;
+  toggleTheme: () => void;
+  setBranch: (branchId: string) => void;
+  navigateTo: (tab: Exclude<AppTab, 'not-found'>) => void;
+  setCookieSettingsOpen: (open: boolean) => void;
+  updateDraft: (patch: Partial<BookingDraft>) => void;
+  toggleDraftService: (serviceId: string) => void;
+  startBookingWithStyle: (styleId: string) => void;
+  startBookingWithService: (serviceId: string) => void;
+  startBookingWithBarber: (barberId: string) => void;
+  startBookAgain: (booking: Booking) => void;
+  startReschedule: (bookingId: string) => void;
+  cancelReschedule: () => void;
+  clearLastConfirmed: () => void;
+  confirmBooking: (honeypot?: string) => ConfirmResult;
+  cancelBooking: (bookingId: string) => void;
+  updateBookingStatus: (bookingId: string, status: BookingStatus) => void;
+  toggleAdminSlotBlock: (
+    barberId: string,
+    date: string,
+    time: string,
+    type: 'blocked' | 'break'
+  ) => void;
+  markAllNotificationsRead: () => void;
+  updateUserProfile: (patch: Partial<Pick<UserProfile, 'name' | 'phone'>>) => void;
+  resetDemoData: () => void;
+  showToast: (msg: string) => void;
+}
+
+const BookingContext = createContext<BookingContextValue | null>(null);
+
+export const BookingProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [initial] = useState<PersistedState>(() => loadPersistedState());
+  const [language, setLanguageState] = useState<Language>(initial.language);
+  const [theme, setThemeState] = useState<ThemeMode>(initial.theme);
+  const [selectedBranchId, setSelectedBranchId] = useState<string>(initial.selectedBranchId);
+  const [bookings, setBookings] = useState<Booking[]>(initial.bookings);
+  const [manualBlocks, setManualBlocks] = useState<ManualSlotBlock[]>(initial.manualBlocks);
+  const [userProfile, setUserProfile] = useState<UserProfile>(initial.userProfile);
+  const [notifications, setNotifications] = useState<AppNotification[]>(initial.notifications);
+
+  const [activeTab, setActiveTab] = useState<AppTab>(() => pathToTab(window.location.pathname));
+  const [bookingDraft, setBookingDraft] = useState<BookingDraft>(() =>
+    createInitialDraft(initial.userProfile)
+  );
+  const [lastConfirmedBooking, setLastConfirmedBooking] = useState<Booking | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [cookieSettingsOpen, setCookieSettingsOpen] = useState(false);
+
+  const dir: 'rtl' | 'ltr' = language === 'ar' ? 'rtl' : 'ltr';
+
+  // Sync HTML dir/lang attributes
+  useEffect(() => {
+    document.documentElement.lang = language;
+    document.documentElement.dir = dir;
+  }, [language, dir]);
+
+  // Apply initial theme attribute and theme-color meta
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    const meta = document.querySelector('meta[name="theme-color"]') as HTMLMetaElement | null;
+    if (meta) {
+      meta.content = theme === 'dark' ? '#0B0B0D' : '#F6F4F0';
+    }
+  }, [theme]);
+
+  // Initialize consent-gated analytics if previously accepted
+  useEffect(() => {
+    initAnalyticsIfConfigured();
+  }, []);
+
+  // Listen to browser Back/Forward navigation
+  useEffect(() => {
+    const handlePop = () => {
+      const nextTab = pathToTab(window.location.pathname);
+      setActiveTab(nextTab);
+      if (nextTab !== 'book') setLastConfirmedBooking(null);
+      trackPageView(window.location.pathname);
+    };
+    window.addEventListener('popstate', handlePop);
+    return () => window.removeEventListener('popstate', handlePop);
+  }, []);
+
+  // Persist to localStorage
+  useEffect(() => {
+    const payload: PersistedState = {
+      language,
+      theme,
+      selectedBranchId,
+      bookings,
+      manualBlocks,
+      userProfile,
+      notifications,
+    };
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    } catch {
+      // Ignore quota errors
+    }
+  }, [language, theme, selectedBranchId, bookings, manualBlocks, userProfile, notifications]);
+
+  const showToast = useCallback((msg: string) => {
+    setToastMessage(msg);
+  }, []);
+
+  useEffect(() => {
+    if (!toastMessage) return;
+    const timer = window.setTimeout(() => setToastMessage(null), 3200);
+    return () => window.clearTimeout(timer);
+  }, [toastMessage]);
+
+  const selectedBranch = useMemo(
+    () => BRANCHES.find((b) => b.id === selectedBranchId) ?? BRANCHES[0],
+    [selectedBranchId]
+  );
+
+  const userBookings = useMemo(
+    () =>
+      bookings
+        .filter((b) => !b.isSeedSystemBooking)
+        .sort((a, b) => `${b.date}T${b.startTime}`.localeCompare(`${a.date}T${a.startTime}`)),
+    [bookings]
+  );
+
+  const upcomingUserCount = useMemo(
+    () => userBookings.filter((b) => b.status === 'upcoming').length,
+    [userBookings]
+  );
+
+  const unreadCount = useMemo(
+    () => notifications.filter((n) => !n.read).length,
+    [notifications]
+  );
+
+  const draftServices = useMemo(
+    () =>
+      bookingDraft.serviceIds
+        .map((id) => SERVICES.find((s) => s.id === id))
+        .filter((s): s is ServiceItem => Boolean(s)),
+    [bookingDraft.serviceIds]
+  );
+
+  const draftTotalDuration = useMemo(() => {
+    if (draftServices.length === 0) return 0;
+    return draftServices.reduce((sum, s) => sum + s.durationMinutes, 0);
+  }, [draftServices]);
+
+  const draftTotalPrice = useMemo(
+    () => draftServices.reduce((sum, s) => sum + s.price, 0),
+    [draftServices]
+  );
+
+  const setLanguage = useCallback((lang: Language) => setLanguageState(lang), []);
+  const toggleLanguage = useCallback(
+    () => setLanguageState((prev) => (prev === 'ar' ? 'en' : 'ar')),
+    []
+  );
+
+  // Instant Theme Switching: temporarily disable all transitions for the switch frame
+  const toggleTheme = useCallback(() => {
+    const root = document.documentElement;
+    root.classList.add('theme-switching');
+    const next: ThemeMode = root.dataset.theme === 'light' ? 'dark' : 'light';
+    root.dataset.theme = next;
+    setThemeState(next);
+    // Force style recalculation so the switch renders instantaneously
+    void root.offsetHeight;
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        root.classList.remove('theme-switching');
+      });
+    });
+  }, []);
+
+  const setBranch = useCallback((branchId: string) => {
+    if (BRANCHES.some((b) => b.id === branchId)) {
+      setSelectedBranchId(branchId);
+    }
+  }, []);
+
+  const navigateTo = useCallback((tab: Exclude<AppTab, 'not-found'>) => {
+    const targetPath = TAB_PATHS[tab];
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState({}, '', targetPath);
+    }
+    setActiveTab(tab);
+    if (tab !== 'book') {
+      setLastConfirmedBooking(null);
+    }
+    trackPageView(targetPath);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const updateDraft = useCallback((patch: Partial<BookingDraft>) => {
+    setBookingDraft((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  const toggleDraftService = useCallback((serviceId: string) => {
+    setBookingDraft((prev) => {
+      const exists = prev.serviceIds.includes(serviceId);
+      const serviceIds = exists
+        ? prev.serviceIds.filter((id) => id !== serviceId)
+        : [...prev.serviceIds, serviceId];
+      return { ...prev, serviceIds, startTime: null };
+    });
+  }, []);
+
+  const startBookingWithStyle = useCallback(
+    (styleId: string) => {
+      const style = STYLES.find((s) => s.id === styleId);
+      if (!style) return;
+      setLastConfirmedBooking(null);
+      setBookingDraft((prev) => ({
+        ...prev,
+        step: 2,
+        styleId: style.id,
+        serviceIds: [style.linkedServiceId],
+        startTime: null,
+        reschedulingBookingId: null,
+      }));
+      navigateTo('book');
+    },
+    [navigateTo]
+  );
+
+  const startBookingWithService = useCallback(
+    (serviceId: string) => {
+      setLastConfirmedBooking(null);
+      setBookingDraft((prev) => ({
+        ...prev,
+        step: 2,
+        serviceIds: prev.serviceIds.includes(serviceId)
+          ? prev.serviceIds
+          : [...prev.serviceIds, serviceId],
+        startTime: null,
+        reschedulingBookingId: null,
+      }));
+      navigateTo('book');
+    },
+    [navigateTo]
+  );
+
+  const startBookingWithBarber = useCallback(
+    (barberId: string) => {
+      setLastConfirmedBooking(null);
+      setBookingDraft((prev) => ({
+        ...prev,
+        barberId,
+        step: prev.serviceIds.length > 0 ? 3 : 1,
+        startTime: null,
+        reschedulingBookingId: null,
+      }));
+      navigateTo('book');
+    },
+    [navigateTo]
+  );
+
+  const startBookAgain = useCallback(
+    (booking: Booking) => {
+      setLastConfirmedBooking(null);
+      setBookingDraft({
+        step: 3,
+        serviceIds: [...booking.serviceIds],
+        styleId: booking.styleId,
+        barberId: booking.barberId,
+        date: getTodayLocal(),
+        startTime: null,
+        customerName: booking.customerName || userProfile.name,
+        customerPhone: booking.customerPhone || userProfile.phone,
+        notes: booking.notes || '',
+        paymentMethod: booking.paymentMethod,
+        reschedulingBookingId: null,
+      });
+      navigateTo('book');
+    },
+    [navigateTo, userProfile]
+  );
+
+  const startReschedule = useCallback(
+    (bookingId: string) => {
+      const target = bookings.find((b) => b.id === bookingId);
+      if (!target) return;
+      setLastConfirmedBooking(null);
+      setBookingDraft({
+        step: 3,
+        serviceIds: [...target.serviceIds],
+        styleId: target.styleId,
+        barberId: target.barberId,
+        date: target.date,
+        startTime: null,
+        customerName: target.customerName,
+        customerPhone: target.customerPhone,
+        notes: target.notes || '',
+        paymentMethod: target.paymentMethod,
+        reschedulingBookingId: target.id,
+      });
+      navigateTo('book');
+    },
+    [bookings, navigateTo]
+  );
+
+  const cancelReschedule = useCallback(() => {
+    setBookingDraft(createInitialDraft(userProfile));
+  }, [userProfile]);
+
+  const clearLastConfirmed = useCallback(() => {
+    setLastConfirmedBooking(null);
+    setBookingDraft(createInitialDraft(userProfile));
+  }, [userProfile]);
+
+  const confirmBooking = useCallback(
+    (honeypot?: string): ConfirmResult => {
+      if (bookingDraft.serviceIds.length === 0) {
+        return { ok: false, error: 'missing_services' };
+      }
+
+      const check = validateBookingForm(
+        {
+          customerName: bookingDraft.customerName,
+          customerPhone: bookingDraft.customerPhone,
+          notes: bookingDraft.notes,
+          hasSlot: Boolean(bookingDraft.startTime),
+          honeypot,
+        },
+        language
+      );
+
+      if (check.isBot) {
+        return { ok: false, error: 'spam_blocked' };
+      }
+
+      if (!check.valid) {
+        if (check.errors.rateLimit) {
+          return { ok: false, error: 'rate_limit', fieldErrors: check.errors };
+        }
+        if (check.errors.slot) {
+          return { ok: false, error: 'missing_slot', fieldErrors: check.errors };
+        }
+        if (check.errors.customerName) {
+          return { ok: false, error: 'invalid_name', fieldErrors: check.errors };
+        }
+        if (check.errors.customerPhone) {
+          return { ok: false, error: 'invalid_phone', fieldErrors: check.errors };
+        }
+        return { ok: false, error: 'invalid_name', fieldErrors: check.errors };
+      }
+
+      const duration = draftTotalDuration || 30;
+      const excludeId = bookingDraft.reschedulingBookingId || null;
+
+      let resolvedBarberId = bookingDraft.barberId;
+      if (bookingDraft.barberId === 'any') {
+        const merged = getMergedAnyBarberSlots({
+          barbers: BARBERS,
+          date: bookingDraft.date,
+          durationMinutes: duration,
+          bookings,
+          manualBlocks,
+          excludeBookingId: excludeId,
+        });
+        const match = merged.find(
+          (s) => s.time === bookingDraft.startTime && s.status === 'available'
+        );
+        if (!match || !match.assignedBarberId) {
+          return { ok: false, error: 'slot_unavailable' };
+        }
+        resolvedBarberId = match.assignedBarberId;
+      } else {
+        const barber = BARBERS.find((b) => b.id === bookingDraft.barberId);
+        if (!barber) return { ok: false, error: 'slot_unavailable' };
+        const slots = getBarberDaySlots({
+          barber,
+          date: bookingDraft.date,
+          durationMinutes: duration,
+          bookings,
+          manualBlocks,
+          excludeBookingId: excludeId,
+        });
+        const match = slots.find(
+          (s) => s.time === bookingDraft.startTime && s.status === 'available'
+        );
+        if (!match) {
+          return { ok: false, error: 'slot_unavailable' };
+        }
+      }
+
+      const barber = BARBERS.find((b) => b.id === resolvedBarberId);
+      recordSubmissionTimestamp();
+
+      if (bookingDraft.reschedulingBookingId) {
+        let updatedBooking: Booking | undefined;
+        setBookings((prev) =>
+          prev.map((b) => {
+            if (b.id !== bookingDraft.reschedulingBookingId) return b;
+            updatedBooking = {
+              ...b,
+              barberId: resolvedBarberId,
+              serviceIds: [...bookingDraft.serviceIds],
+              styleId: bookingDraft.styleId,
+              date: bookingDraft.date,
+              startTime: bookingDraft.startTime!,
+              durationMinutes: duration,
+              totalPrice: draftTotalPrice,
+              customerName: bookingDraft.customerName.trim(),
+              customerPhone: bookingDraft.customerPhone.trim(),
+              notes: bookingDraft.notes.trim(),
+              paymentMethod: bookingDraft.paymentMethod,
+              status: 'upcoming',
+            };
+            return updatedBooking;
+          })
+        );
+
+        if (updatedBooking) {
+          setLastConfirmedBooking(updatedBooking);
+          setNotifications((prev) => [
+            {
+              id: `notif-${Date.now()}`,
+              title: { ar: 'تمت إعادة جدولة الحجز', en: 'Booking Rescheduled' },
+              message: {
+                ar: `تم نقل الحجز ${updatedBooking!.refCode} مع ${barber?.name.ar ?? ''} إلى ${updatedBooking!.date} الساعة ${updatedBooking!.startTime}.`,
+                en: `Booking ${updatedBooking!.refCode} with ${barber?.name.en ?? ''} moved to ${updatedBooking!.date} at ${updatedBooking!.startTime}.`,
+              },
+              timestamp: new Date().toISOString(),
+              read: false,
+              type: 'booking',
+              targetTab: 'bookings',
+            },
+            ...prev,
+          ]);
+          trackEvent('booking_rescheduled', { price: draftTotalPrice });
+          showToast(
+            language === 'ar'
+              ? `تم تحديث موعدك ${updatedBooking.refCode}`
+              : `Updated booking ${updatedBooking.refCode}`
+          );
+          return { ok: true, booking: updatedBooking };
+        }
+      }
+
+      const newBooking: Booking = {
+        id: `bk-${Date.now()}`,
+        refCode: generateBookingRef(),
+        branchId: selectedBranchId,
+        barberId: resolvedBarberId,
+        serviceIds: [...bookingDraft.serviceIds],
+        styleId: bookingDraft.styleId,
+        date: bookingDraft.date,
+        startTime: bookingDraft.startTime!,
+        durationMinutes: duration,
+        totalPrice: draftTotalPrice,
+        customerName: bookingDraft.customerName.trim(),
+        customerPhone: bookingDraft.customerPhone.trim(),
+        notes: bookingDraft.notes.trim(),
+        paymentMethod: bookingDraft.paymentMethod,
+        status: 'upcoming',
+        isSeedSystemBooking: false,
+        createdAt: new Date().toISOString(),
+      };
+
+      setBookings((prev) => [newBooking, ...prev]);
+      setLastConfirmedBooking(newBooking);
+      setNotifications((prev) => [
+        {
+          id: `notif-${Date.now()}`,
+          title: { ar: 'تم تأكيد حجز جديد', en: 'New Booking Confirmed' },
+          message: {
+            ar: `رقم الحجز ${newBooking.refCode} مع ${barber?.name.ar ?? ''} في ${newBooking.date} الساعة ${newBooking.startTime}.`,
+            en: `Booking ${newBooking.refCode} with ${barber?.name.en ?? ''} on ${newBooking.date} at ${newBooking.startTime}.`,
+          },
+          timestamp: new Date().toISOString(),
+          read: false,
+          type: 'booking',
+          targetTab: 'bookings',
+        },
+        ...prev,
+      ]);
+      trackEvent('booking_confirmed', { price: draftTotalPrice, duration });
+      showToast(
+        language === 'ar'
+          ? `تم تأكيد الحجز ${newBooking.refCode} وإقفال الوقت`
+          : `Confirmed ${newBooking.refCode} & locked slot`
+      );
+      return { ok: true, booking: newBooking };
+    },
+    [
+      bookingDraft,
+      bookings,
+      draftTotalDuration,
+      draftTotalPrice,
+      language,
+      manualBlocks,
+      selectedBranchId,
+      showToast,
+    ]
+  );
+
+  const cancelBooking = useCallback(
+    (bookingId: string) => {
+      const target = bookings.find((b) => b.id === bookingId);
+      setBookings((prev) =>
+        prev.map((b) => (b.id === bookingId ? { ...b, status: 'cancelled' } : b))
+      );
+      if (target) {
+        setNotifications((prev) => [
+          {
+            id: `notif-${Date.now()}`,
+            title: { ar: 'تم إلغاء الحجز وتحرير الوقت', en: 'Booking Cancelled — Slot Released' },
+            message: {
+              ar: `أصبح الوقت ${target.startTime} بتاريخ ${target.date} متاحاً مجدداً.`,
+              en: `Time slot ${target.startTime} on ${target.date} is now available again.`,
+            },
+            timestamp: new Date().toISOString(),
+            read: false,
+            type: 'booking',
+            targetTab: 'book',
+          },
+          ...prev,
+        ]);
+        showToast(
+          language === 'ar'
+            ? `تم إلغاء ${target.refCode} وتحرير الموعد فوراً`
+            : `Cancelled ${target.refCode} — slot is now Available`
+        );
+      }
+    },
+    [bookings, language, showToast]
+  );
+
+  const updateBookingStatus = useCallback(
+    (bookingId: string, status: BookingStatus) => {
+      const target = bookings.find((b) => b.id === bookingId);
+      setBookings((prev) =>
+        prev.map((b) => (b.id === bookingId ? { ...b, status } : b))
+      );
+      if (target) {
+        showToast(
+          language === 'ar'
+            ? `تم تحديث حالة ${target.refCode}`
+            : `Updated status for ${target.refCode}`
+        );
+      }
+    },
+    [bookings, language, showToast]
+  );
+
+  const toggleAdminSlotBlock = useCallback(
+    (barberId: string, date: string, time: string, type: 'blocked' | 'break') => {
+      setManualBlocks((prev) => {
+        const existingIndex = prev.findIndex(
+          (item) => item.barberId === barberId && item.date === date && item.time === time
+        );
+        if (existingIndex >= 0) {
+          return prev.filter((_, idx) => idx !== existingIndex);
+        }
+        return [
+          ...prev,
+          {
+            id: `blk-${barberId}-${date}-${time}-${Date.now()}`,
+            barberId,
+            date,
+            time,
+            type,
+          },
+        ];
+      });
+    },
+    []
+  );
+
+  const markAllNotificationsRead = useCallback(() => {
+    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+  }, []);
+
+  const updateUserProfile = useCallback(
+    (patch: Partial<Pick<UserProfile, 'name' | 'phone'>>) => {
+      setUserProfile((prev) => ({ ...prev, ...patch }));
+      setBookingDraft((prev) => ({
+        ...prev,
+        customerName: patch.name ?? prev.customerName,
+        customerPhone: patch.phone ?? prev.customerPhone,
+      }));
+      showToast(language === 'ar' ? 'تم حفظ بيانات الحساب' : 'Profile saved');
+    },
+    [language, showToast]
+  );
+
+  const resetDemoData = useCallback(() => {
+    const freshBookings = generateInitialSeedBookings();
+    setBookings(freshBookings);
+    setManualBlocks([]);
+    setUserProfile(DEFAULT_USER_PROFILE);
+    setNotifications(INITIAL_NOTIFICATIONS);
+    setLastConfirmedBooking(null);
+    setBookingDraft(createInitialDraft(DEFAULT_USER_PROFILE));
+    showToast(
+      language === 'ar'
+        ? 'تمت إعادة ضبط البيانات التجريبية'
+        : 'Demo data restored to default'
+    );
+  }, [language, showToast]);
+
+  const value: BookingContextValue = {
+    language,
+    dir,
+    theme,
+    activeTab,
+    selectedBranchId,
+    selectedBranch,
+    branches: BRANCHES,
+    barbers: BARBERS,
+    services: SERVICES,
+    styles: STYLES,
+    bookings,
+    userBookings,
+    upcomingUserCount,
+    manualBlocks,
+    userProfile,
+    notifications,
+    unreadCount,
+    bookingDraft,
+    lastConfirmedBooking,
+    draftTotalDuration,
+    draftTotalPrice,
+    draftServices,
+    toastMessage,
+    cookieSettingsOpen,
+    setLanguage,
+    toggleLanguage,
+    toggleTheme,
+    setBranch,
+    navigateTo,
+    setCookieSettingsOpen,
+    updateDraft,
+    toggleDraftService,
+    startBookingWithStyle,
+    startBookingWithService,
+    startBookingWithBarber,
+    startBookAgain,
+    startReschedule,
+    cancelReschedule,
+    clearLastConfirmed,
+    confirmBooking,
+    cancelBooking,
+    updateBookingStatus,
+    toggleAdminSlotBlock,
+    markAllNotificationsRead,
+    updateUserProfile,
+    resetDemoData,
+    showToast,
+  };
+
+  return <BookingContext.Provider value={value}>{children}</BookingContext.Provider>;
+};
+
+export const useBooking = (): BookingContextValue => {
+  const ctx = useContext(BookingContext);
+  if (!ctx) {
+    throw new Error('useBooking must be used within a BookingProvider');
+  }
+  return ctx;
+};

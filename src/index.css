@@ -1,0 +1,345 @@
+@import "tailwindcss";
+
+@theme {
+  --font-arabic: "IBM Plex Sans Arabic", "Cairo", system-ui, sans-serif;
+  --font-arabic-display: "Cairo", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --font-latin: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+  --font-latin-body: "Inter", "Plus Jakarta Sans", system-ui, sans-serif;
+}
+
+/* TAHDEEB Brand Typography */
+.font-tahdeeb-serif {
+  font-family: "Cinzel", Georgia, "Times New Roman", serif;
+}
+
+.font-tahdeeb-arabic {
+  font-family: "Amiri", "Cairo", Georgia, serif;
+}
+
+/* Lock scroll cleanly while kinetic intro runs (prevents horizontal shift) */
+html.tahdeeb-intro-lock,
+html.tahdeeb-intro-lock body {
+  overflow: hidden !important;
+  overscroll-behavior: none;
+}
+
+/* Native smooth height: 0 -> height: auto accordion transitions */
+:root {
+  interpolate-size: allow-keywords;
+
+  /* Default: Deep Matte Obsidian Dark Theme (WCAG AA+ contrast) */
+  --bg-page: #0b0b0d;
+  --bg-surface: #141417;
+  --bg-elevated: #1d1d22;
+  --bg-subtle: #101013;
+  --bg-glass: rgba(16, 16, 19, 0.86);
+  --bg-dock: rgba(20, 20, 24, 0.90);
+  --bg-input: #0e0e11;
+
+  --text-primary: #ffffff;
+  --text-secondary: #b4b4bd; /* ~9.5:1 on #0B0B0D */
+  --text-muted: #8e8e98;     /* ~5.8:1 on #0B0B0D */
+
+  --accent: #a92616;
+  --accent-hover: #c42e1b;
+  --accent-soft: rgba(169, 38, 22, 0.14);
+  --accent-text: #f27263;    /* ~6.8:1 on #141417 */
+
+  --divider: rgba(255, 255, 255, 0.08);
+  --surface-shadow: 0 18px 48px -24px rgba(0, 0, 0, 0.72);
+  --modal-backdrop: rgba(4, 4, 6, 0.78);
+
+  --stripe-a: #121215;
+  --stripe-b: #1c1c21;
+
+  --status-open-bg: rgba(16, 185, 129, 0.13);
+  --status-open-text: #6ee7b7;
+  --status-warn-bg: rgba(245, 158, 11, 0.14);
+  --status-warn-text: #fcd34d;
+
+  --brand-gold-text: #dfc99b;
+  color-scheme: dark;
+}
+
+html[data-theme="light"] {
+  --bg-page: #f6f4f0;
+  --bg-surface: #ffffff;
+  --bg-elevated: #ece8e1;
+  --bg-subtle: #e9e4dc;
+  --bg-glass: rgba(246, 244, 240, 0.88);
+  --bg-dock: rgba(255, 255, 255, 0.92);
+  --bg-input: #f2efe9;
+
+  --text-primary: #141417;
+  --text-secondary: #484851; /* ~8.4:1 on #F6F4F0 */
+  --text-muted: #5b5b66;     /* ~6.3:1 on #F6F4F0 */
+
+  --accent: #a92616;
+  --accent-hover: #8f1f12;
+  --accent-soft: rgba(169, 38, 22, 0.10);
+  --accent-text: #9e2113;    /* ~6.7:1 on #FFFFFF */
+
+  --divider: rgba(20, 20, 23, 0.08);
+  --surface-shadow: 0 14px 36px -22px rgba(20, 20, 23, 0.18);
+  --modal-backdrop: rgba(20, 20, 23, 0.56);
+
+  --stripe-a: #e7e2da;
+  --stripe-b: #ddd7cd;
+
+  --status-open-bg: rgba(5, 150, 105, 0.12);
+  --status-open-text: #065f46;
+  --status-warn-bg: rgba(217, 119, 6, 0.14);
+  --status-warn-text: #92400e;
+
+  --brand-gold-text: #7d5d22;
+  color-scheme: light;
+}
+
+/* Instant Theme Switching — prevents transition glitches during toggle */
+.theme-switching,
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after {
+  transition: none !important;
+  animation: none !important;
+}
+
+@layer base {
+  html {
+    background-color: var(--bg-page);
+    color: var(--text-primary);
+    scroll-behavior: smooth;
+    touch-action: manipulation;
+    scrollbar-gutter: stable;
+  }
+
+  button,
+  a,
+  input,
+  textarea,
+  select {
+    touch-action: manipulation;
+  }
+
+  /* Prevent iOS Safari auto-zoom when tapping form fields */
+  @media (max-width: 1023px) {
+    input,
+    textarea,
+    select {
+      font-size: 16px !important;
+    }
+  }
+
+  html[dir="rtl"],
+  html[dir="rtl"] body {
+    font-family: var(--font-arabic);
+    line-height: 1.75;
+  }
+
+  html[dir="rtl"] h1,
+  html[dir="rtl"] h2,
+  html[dir="rtl"] h3,
+  html[dir="rtl"] .font-display {
+    font-family: var(--font-arabic-display);
+    letter-spacing: 0 !important;
+  }
+
+  html[dir="ltr"],
+  html[dir="ltr"] body {
+    font-family: var(--font-latin-body);
+    line-height: 1.65;
+  }
+
+  html[dir="ltr"] h1,
+  html[dir="ltr"] h2,
+  html[dir="ltr"] h3,
+  html[dir="ltr"] .font-display {
+    font-family: var(--font-latin);
+  }
+
+  body {
+    background-color: var(--bg-page);
+    color: var(--text-primary);
+    margin: 0;
+    min-height: 100vh;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Tactile Press Feedback on ALL interactive buttons */
+  button:not(:disabled),
+  a.btn-tactile {
+    cursor: pointer;
+    transition:
+      scale 150ms ease-out,
+      background-color 180ms ease,
+      color 180ms ease,
+      opacity 180ms ease,
+      box-shadow 220ms ease;
+  }
+
+  button:not(:disabled):active,
+  a.btn-tactile:active {
+    scale: 0.97;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent-hover);
+    outline-offset: 2px;
+  }
+}
+
+/* Break slot subtle architectural stripes */
+.slot-break-pattern {
+  background-color: var(--stripe-a);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    var(--stripe-a),
+    var(--stripe-a) 6px,
+    var(--stripe-b) 6px,
+    var(--stripe-b) 12px
+  );
+}
+
+/* Refined tonal elevation (replaces harsh borders & neon glows) */
+.surface-card {
+  background-color: var(--bg-surface);
+  box-shadow: var(--surface-shadow);
+}
+
+.surface-elevated {
+  background-color: var(--bg-elevated);
+}
+
+.editorial-gradient-card {
+  background: linear-gradient(
+    145deg,
+    var(--bg-surface) 0%,
+    var(--bg-elevated) 100%
+  );
+  box-shadow: var(--surface-shadow);
+}
+
+.cta-primary {
+  background: linear-gradient(180deg, #b82c1a 0%, #992112 100%);
+  color: #ffffff;
+  box-shadow: 0 12px 28px -12px rgba(169, 38, 22, 0.45);
+}
+.cta-primary:hover {
+  background: linear-gradient(180deg, #c93320 0%, #a92616 100%);
+  box-shadow: 0 14px 32px -12px rgba(169, 38, 22, 0.55);
+}
+
+.glass-bar {
+  background-color: var(--bg-glass);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+}
+
+.glass-dock {
+  background-color: var(--bg-dock);
+  backdrop-filter: blur(26px);
+  -webkit-backdrop-filter: blur(26px);
+  box-shadow:
+    0 24px 54px -18px rgba(0, 0, 0, 0.55),
+    0 0 0 1px var(--divider);
+}
+
+/* Tactile SVG film-grain noise overlay layered softly over gradients */
+.grain-overlay {
+  position: relative;
+}
+.grain-overlay::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0.045;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 220 220' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 220px 220px;
+}
+
+/* Global subtle grain on page atmosphere */
+.app-atmosphere::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 35;
+  opacity: 0.03;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 220 220' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  background-size: 220px 220px;
+}
+
+/* Smooth CSS height: auto accordion transitions */
+.accordion-content {
+  height: 0;
+  overflow: clip;
+  opacity: 0;
+  transition:
+    height 250ms cubic-bezier(0.77, 0, 0.175, 1),
+    opacity 200ms ease;
+}
+.accordion-content[data-open="true"] {
+  height: auto;
+  opacity: 1;
+}
+
+/* Transform-only Toast transition */
+.toast-surface {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow:
+    0 20px 44px -16px rgba(0, 0, 0, 0.45),
+    0 0 0 1px var(--divider);
+}
+
+/* Scrollbar helpers */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-page);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--bg-elevated);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3a3a42;
+}
+
+/* Reduced Motion Compliance */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  button:not(:disabled):active,
+  a.btn-tactile:active {
+    scale: 1;
+  }
+}
