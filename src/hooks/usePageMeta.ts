@@ -121,8 +121,26 @@ export const TAB_PATHS: Record<Exclude<AppTab, 'not-found'>, string> = {
   terms: '/terms',
 };
 
+const BASE_PREFIX = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
+
+export const withBasePath = (path: string): string => {
+  const clean = path.startsWith('/') ? path : `/${path}`;
+  if (!BASE_PREFIX) return clean;
+  return clean === '/' ? `${BASE_PREFIX}/` : `${BASE_PREFIX}${clean}`;
+};
+
+export const stripBasePath = (pathname: string): string => {
+  if (!BASE_PREFIX) return pathname;
+  if (pathname === BASE_PREFIX || pathname === `${BASE_PREFIX}/`) return '/';
+  if (pathname.startsWith(`${BASE_PREFIX}/`)) {
+    return pathname.slice(BASE_PREFIX.length) || '/';
+  }
+  return pathname;
+};
+
 export const pathToTab = (pathname: string): AppTab => {
-  const clean = pathname.replace(/\/+$/, '') || '/';
+  const stripped = stripBasePath(pathname);
+  const clean = stripped.replace(/\/+$/, '') || '/';
   const match = (Object.entries(TAB_PATHS) as [Exclude<AppTab, 'not-found'>, string][]).find(
     ([, p]) => p === clean
   );
@@ -159,6 +177,6 @@ export const usePageMeta = (tab: AppTab, lang: Language): void => {
       canonical.rel = 'canonical';
       document.head.appendChild(canonical);
     }
-    canonical.href = `${window.location.origin}${meta.path}`;
+    canonical.href = `${window.location.origin}${withBasePath(meta.path)}`;
   }, [tab, lang]);
 };

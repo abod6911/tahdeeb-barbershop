@@ -3,6 +3,7 @@ import { MapPin, MessageCircle, Phone, ShieldCheck } from 'lucide-react';
 import { useBooking } from '../context/BookingContext';
 import { UI_TEXT } from '../data/translations';
 import { BrandLogo } from './BrandLogo';
+import { withBasePath } from '../hooks/usePageMeta';
 
 export const Footer: React.FC = () => {
   const { language, branches, navigateTo, setCookieSettingsOpen } = useBooking();
@@ -114,7 +115,7 @@ export const Footer: React.FC = () => {
 
             <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-xs text-[var(--text-muted)]">
               <a
-                href="/privacy"
+                href={withBasePath('/privacy')}
                 onClick={(e) => {
                   e.preventDefault();
                   navigateTo('privacy');
@@ -124,7 +125,7 @@ export const Footer: React.FC = () => {
                 {language === 'ar' ? 'سياسة الخصوصية' : 'Privacy Policy'}
               </a>
               <a
-                href="/terms"
+                href={withBasePath('/terms')}
                 onClick={(e) => {
                   e.preventDefault();
                   navigateTo('terms');

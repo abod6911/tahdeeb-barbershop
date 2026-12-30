@@ -29,7 +29,7 @@ import {
   getTodayLocal,
 } from '../utils/slotEngine';
 import { generateBookingRef } from '../utils/calendarAndShare';
-import { pathToTab, TAB_PATHS } from '../hooks/usePageMeta';
+import { pathToTab, TAB_PATHS, withBasePath } from '../hooks/usePageMeta';
 import { initAnalyticsIfConfigured, trackEvent, trackPageView } from '../utils/analytics';
 import {
   FieldErrors,
@@ -321,7 +321,7 @@ export const BookingProvider: React.FC<{ children: React.ReactNode }> = ({ child
   }, []);
 
   const navigateTo = useCallback((tab: Exclude<AppTab, 'not-found'>) => {
-    const targetPath = TAB_PATHS[tab];
+    const targetPath = withBasePath(TAB_PATHS[tab]);
     if (window.location.pathname !== targetPath) {
       window.history.pushState({}, '', targetPath);
     }

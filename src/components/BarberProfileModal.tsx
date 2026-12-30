@@ -13,6 +13,7 @@ import { DAY_NAMES_FULL, UI_TEXT } from '../data/translations';
 import { formatTimeDisplay, getNextAvailableSlot } from '../utils/slotEngine';
 import { useBooking } from '../context/BookingContext';
 import { LuxuryImage } from './LuxuryImage';
+import { resolveAssetUrl } from '../utils/assetUrl';
 
 interface BarberProfileModalProps {
   barber: Barber | null;
@@ -298,7 +299,7 @@ export const BarberProfileModal: React.FC<BarberProfileModalProps> = ({ barber, 
               <X className="h-5 w-5" strokeWidth={1.7} />
             </button>
             <img
-              src={lightboxImg}
+              src={resolveAssetUrl(lightboxImg)}
               alt={`${barber.name[language]} haircut sample`}
               className="max-h-[85vh] max-w-full rounded-3xl object-contain shadow-2xl"
             />

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Scissors } from 'lucide-react';
+import { resolveAssetUrl } from '../utils/assetUrl';
 
 interface LuxuryImageProps {
   src: string;
@@ -29,6 +30,8 @@ export const LuxuryImage: React.FC<LuxuryImageProps> = ({
   // Small thumbnails & avatars load eagerly so tab switches never show blank boxes
   const shouldEagerLoad = priority || width <= 300;
 
+  const resolvedSrc = resolveAssetUrl(src);
+
   useEffect(() => {
     setFailed(false);
     const el = imgRef.current;
@@ -37,7 +40,7 @@ export const LuxuryImage: React.FC<LuxuryImageProps> = ({
     } else {
       setLoaded(false);
     }
-  }, [src]);
+  }, [resolvedSrc]);
 
   if (failed || !src) {
     return (
@@ -62,7 +65,7 @@ export const LuxuryImage: React.FC<LuxuryImageProps> = ({
       )}
       <img
         ref={imgRef}
-        src={src}
+        src={resolvedSrc}
         alt={decorative ? '' : alt}
         aria-hidden={decorative ? true : undefined}
         width={width}
