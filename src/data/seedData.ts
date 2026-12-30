@@ -825,7 +825,7 @@ export const generateInitialSeedBookings = (): Booking[] => {
     // Personal User Bookings (visible in "My Bookings")
     {
       id: 'bk-user-upcoming-1',
-      refCode: '#GRM-8421',
+      refCode: '#THB-8421',
       branchId: 'olaya',
       barberId: 'barber-tariq',
       serviceIds: ['srv-cut-beard-duo'],
@@ -844,7 +844,7 @@ export const generateInitialSeedBookings = (): Booking[] => {
     },
     {
       id: 'bk-user-completed-1',
-      refCode: '#GRM-7194',
+      refCode: '#THB-7194',
       branchId: 'olaya',
       barberId: 'barber-faisal',
       serviceIds: ['srv-vip-obsidian'],
@@ -864,42 +864,42 @@ export const generateInitialSeedBookings = (): Booking[] => {
 
     // System Seed Bookings — TODAY (creates rich live Available vs Booked/Busy contrast across ALL barbers!)
     // Tariq (10:00-23:00, break 14:00-14:30)
-    { id: 'sys-t-1', refCode: '#GRM-3101', branchId: 'olaya', barberId: 'barber-tariq', serviceIds: ['srv-skin-fade'], date: today, startTime: '10:30', durationMinutes: 60, totalPrice: 110, customerName: 'سعود الدوسري', customerPhone: '+966 50 111 2201', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
-    { id: 'sys-t-2', refCode: '#GRM-3102', branchId: 'olaya', barberId: 'barber-tariq', serviceIds: ['srv-signature-cut'], date: today, startTime: '12:30', durationMinutes: 30, totalPrice: 90, customerName: 'محمد الشهري', customerPhone: '+966 50 111 2202', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
-    { id: 'sys-t-3', refCode: '#GRM-3103', branchId: 'olaya', barberId: 'barber-tariq', serviceIds: ['srv-cut-beard-duo'], date: today, startTime: '16:00', durationMinutes: 60, totalPrice: 155, customerName: 'فهد القحطاني', customerPhone: '+966 50 111 2203', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
-    { id: 'sys-t-4', refCode: '#GRM-3104', branchId: 'olaya', barberId: 'barber-tariq', serviceIds: ['srv-royal-beard'], date: today, startTime: '19:00', durationMinutes: 30, totalPrice: 75, customerName: 'عادل الحارثي', customerPhone: '+966 50 111 2204', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
-    { id: 'sys-t-5', refCode: '#GRM-3105', branchId: 'olaya', barberId: 'barber-tariq', serviceIds: ['srv-cut-beard-duo'], date: today, startTime: '20:30', durationMinutes: 60, totalPrice: 155, customerName: 'تركي السبيعي', customerPhone: '+966 50 111 2205', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
+    { id: 'sys-t-1', refCode: '#THB-3101', branchId: 'olaya', barberId: 'barber-tariq', serviceIds: ['srv-skin-fade'], date: today, startTime: '10:30', durationMinutes: 60, totalPrice: 110, customerName: 'سعود الدوسري', customerPhone: '+966 50 111 2201', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
+    { id: 'sys-t-2', refCode: '#THB-3102', branchId: 'olaya', barberId: 'barber-tariq', serviceIds: ['srv-signature-cut'], date: today, startTime: '12:30', durationMinutes: 30, totalPrice: 90, customerName: 'محمد الشهري', customerPhone: '+966 50 111 2202', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
+    { id: 'sys-t-3', refCode: '#THB-3103', branchId: 'olaya', barberId: 'barber-tariq', serviceIds: ['srv-cut-beard-duo'], date: today, startTime: '16:00', durationMinutes: 60, totalPrice: 155, customerName: 'فهد القحطاني', customerPhone: '+966 50 111 2203', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
+    { id: 'sys-t-4', refCode: '#THB-3104', branchId: 'olaya', barberId: 'barber-tariq', serviceIds: ['srv-royal-beard'], date: today, startTime: '19:00', durationMinutes: 30, totalPrice: 75, customerName: 'عادل الحارثي', customerPhone: '+966 50 111 2204', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
+    { id: 'sys-t-5', refCode: '#THB-3105', branchId: 'olaya', barberId: 'barber-tariq', serviceIds: ['srv-cut-beard-duo'], date: today, startTime: '20:30', durationMinutes: 60, totalPrice: 155, customerName: 'تركي السبيعي', customerPhone: '+966 50 111 2205', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
 
     // Karim (11:00-23:00, break 15:00-15:30)
-    { id: 'sys-k-1', refCode: '#GRM-3201', branchId: 'olaya', barberId: 'barber-karim', serviceIds: ['srv-royal-beard'], date: today, startTime: '11:30', durationMinutes: 30, totalPrice: 75, customerName: 'وليد العنزي', customerPhone: '+966 50 222 3301', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
-    { id: 'sys-k-2', refCode: '#GRM-3202', branchId: 'olaya', barberId: 'barber-karim', serviceIds: ['srv-cut-beard-duo'], date: today, startTime: '13:00', durationMinutes: 60, totalPrice: 155, customerName: 'يزيد البقمي', customerPhone: '+966 50 222 3302', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
-    { id: 'sys-k-3', refCode: '#GRM-3203', branchId: 'olaya', barberId: 'barber-karim', serviceIds: ['srv-express-shave'], date: today, startTime: '17:30', durationMinutes: 30, totalPrice: 70, customerName: 'حمد الزهراني', customerPhone: '+966 50 222 3303', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
-    { id: 'sys-k-4', refCode: '#GRM-3204', branchId: 'olaya', barberId: 'barber-karim', serviceIds: ['srv-cut-beard-duo'], date: today, startTime: '19:30', durationMinutes: 60, totalPrice: 155, customerName: 'صالح الغامدي', customerPhone: '+966 50 222 3304', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
+    { id: 'sys-k-1', refCode: '#THB-3201', branchId: 'olaya', barberId: 'barber-karim', serviceIds: ['srv-royal-beard'], date: today, startTime: '11:30', durationMinutes: 30, totalPrice: 75, customerName: 'وليد العنزي', customerPhone: '+966 50 222 3301', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
+    { id: 'sys-k-2', refCode: '#THB-3202', branchId: 'olaya', barberId: 'barber-karim', serviceIds: ['srv-cut-beard-duo'], date: today, startTime: '13:00', durationMinutes: 60, totalPrice: 155, customerName: 'يزيد البقمي', customerPhone: '+966 50 222 3302', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
+    { id: 'sys-k-3', refCode: '#THB-3203', branchId: 'olaya', barberId: 'barber-karim', serviceIds: ['srv-express-shave'], date: today, startTime: '17:30', durationMinutes: 30, totalPrice: 70, customerName: 'حمد الزهراني', customerPhone: '+966 50 222 3303', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
+    { id: 'sys-k-4', refCode: '#THB-3204', branchId: 'olaya', barberId: 'barber-karim', serviceIds: ['srv-cut-beard-duo'], date: today, startTime: '19:30', durationMinutes: 60, totalPrice: 155, customerName: 'صالح الغامدي', customerPhone: '+966 50 222 3304', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
 
     // Omar (10:00-22:00, break 13:30-14:00)
-    { id: 'sys-o-1', refCode: '#GRM-3301', branchId: 'olaya', barberId: 'barber-omar', serviceIds: ['srv-scissor-cut'], date: today, startTime: '10:00', durationMinutes: 60, totalPrice: 120, customerName: 'أحمد العسيري', customerPhone: '+966 50 333 4401', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
-    { id: 'sys-o-2', refCode: '#GRM-3302', branchId: 'olaya', barberId: 'barber-omar', serviceIds: ['srv-signature-cut'], date: today, startTime: '15:30', durationMinutes: 30, totalPrice: 90, customerName: 'باسم الراجحي', customerPhone: '+966 50 333 4402', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
-    { id: 'sys-o-3', refCode: '#GRM-3303', branchId: 'olaya', barberId: 'barber-omar', serviceIds: ['srv-scissor-cut'], date: today, startTime: '18:30', durationMinutes: 60, totalPrice: 120, customerName: 'راكان العتيبي', customerPhone: '+966 50 333 4403', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
+    { id: 'sys-o-1', refCode: '#THB-3301', branchId: 'olaya', barberId: 'barber-omar', serviceIds: ['srv-scissor-cut'], date: today, startTime: '10:00', durationMinutes: 60, totalPrice: 120, customerName: 'أحمد العسيري', customerPhone: '+966 50 333 4401', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
+    { id: 'sys-o-2', refCode: '#THB-3302', branchId: 'olaya', barberId: 'barber-omar', serviceIds: ['srv-signature-cut'], date: today, startTime: '15:30', durationMinutes: 30, totalPrice: 90, customerName: 'باسم الراجحي', customerPhone: '+966 50 333 4402', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
+    { id: 'sys-o-3', refCode: '#THB-3303', branchId: 'olaya', barberId: 'barber-omar', serviceIds: ['srv-scissor-cut'], date: today, startTime: '18:30', durationMinutes: 60, totalPrice: 120, customerName: 'راكان العتيبي', customerPhone: '+966 50 333 4403', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
 
     // Youssef (12:00-23:00, break 16:00-16:30)
-    { id: 'sys-y-1', refCode: '#GRM-3401', branchId: 'hittin', barberId: 'barber-youssef', serviceIds: ['srv-skin-fade'], date: today, startTime: '12:30', durationMinutes: 60, totalPrice: 110, customerName: 'نواف المطيري', customerPhone: '+966 50 444 5501', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
-    { id: 'sys-y-2', refCode: '#GRM-3402', branchId: 'hittin', barberId: 'barber-youssef', serviceIds: ['srv-signature-cut'], date: today, startTime: '18:00', durationMinutes: 30, totalPrice: 90, customerName: 'زياد الحربي', customerPhone: '+966 50 444 5502', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
-    { id: 'sys-y-3', refCode: '#GRM-3403', branchId: 'hittin', barberId: 'barber-youssef', serviceIds: ['srv-cut-beard-duo'], date: today, startTime: '21:00', durationMinutes: 60, totalPrice: 155, customerName: 'هشام العمري', customerPhone: '+966 50 444 5503', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
+    { id: 'sys-y-1', refCode: '#THB-3401', branchId: 'hittin', barberId: 'barber-youssef', serviceIds: ['srv-skin-fade'], date: today, startTime: '12:30', durationMinutes: 60, totalPrice: 110, customerName: 'نواف المطيري', customerPhone: '+966 50 444 5501', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
+    { id: 'sys-y-2', refCode: '#THB-3402', branchId: 'hittin', barberId: 'barber-youssef', serviceIds: ['srv-signature-cut'], date: today, startTime: '18:00', durationMinutes: 30, totalPrice: 90, customerName: 'زياد الحربي', customerPhone: '+966 50 444 5502', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
+    { id: 'sys-y-3', refCode: '#THB-3403', branchId: 'hittin', barberId: 'barber-youssef', serviceIds: ['srv-cut-beard-duo'], date: today, startTime: '21:00', durationMinutes: 60, totalPrice: 155, customerName: 'هشام العمري', customerPhone: '+966 50 444 5503', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
 
     // Faisal (12:00-23:00, break 17:00-17:30)
-    { id: 'sys-f-1', refCode: '#GRM-3501', branchId: 'olaya', barberId: 'barber-faisal', serviceIds: ['srv-vip-obsidian'], date: today, startTime: '13:00', durationMinutes: 90, totalPrice: 260, customerName: 'خالد التميمي', customerPhone: '+966 50 555 6601', paymentMethod: 'online_preview', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
-    { id: 'sys-f-2', refCode: '#GRM-3502', branchId: 'olaya', barberId: 'barber-faisal', serviceIds: ['srv-vip-obsidian'], date: today, startTime: '19:00', durationMinutes: 90, totalPrice: 260, customerName: 'فيصل السلمان', customerPhone: '+966 50 555 6602', paymentMethod: 'online_preview', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
+    { id: 'sys-f-1', refCode: '#THB-3501', branchId: 'olaya', barberId: 'barber-faisal', serviceIds: ['srv-vip-obsidian'], date: today, startTime: '13:00', durationMinutes: 90, totalPrice: 260, customerName: 'خالد التميمي', customerPhone: '+966 50 555 6601', paymentMethod: 'online_preview', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
+    { id: 'sys-f-2', refCode: '#THB-3502', branchId: 'olaya', barberId: 'barber-faisal', serviceIds: ['srv-vip-obsidian'], date: today, startTime: '19:00', durationMinutes: 90, totalPrice: 260, customerName: 'فيصل السلمان', customerPhone: '+966 50 555 6602', paymentMethod: 'online_preview', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
 
     // TOMORROW system bookings
-    { id: 'sys-tm-1', refCode: '#GRM-4101', branchId: 'olaya', barberId: 'barber-tariq', serviceIds: ['srv-skin-fade'], date: tomorrow, startTime: '11:00', durationMinutes: 60, totalPrice: 110, customerName: 'عمر الدوسري', customerPhone: '+966 50 666 7701', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
-    { id: 'sys-tm-2', refCode: '#GRM-4102', branchId: 'olaya', barberId: 'barber-karim', serviceIds: ['srv-royal-beard'], date: tomorrow, startTime: '16:30', durationMinutes: 30, totalPrice: 75, customerName: 'إبراهيم الصالح', customerPhone: '+966 50 666 7702', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
-    { id: 'sys-tm-3', refCode: '#GRM-4103', branchId: 'olaya', barberId: 'barber-faisal', serviceIds: ['srv-cut-beard-duo'], date: tomorrow, startTime: '20:00', durationMinutes: 60, totalPrice: 155, customerName: 'مشعل العبدالله', customerPhone: '+966 50 666 7703', paymentMethod: 'online_preview', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
-    { id: 'sys-tm-4', refCode: '#GRM-4104', branchId: 'hittin', barberId: 'barber-youssef', serviceIds: ['srv-skin-fade'], date: tomorrow, startTime: '17:00', durationMinutes: 60, totalPrice: 110, customerName: 'طلال المالكي', customerPhone: '+966 50 666 7704', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
-    { id: 'sys-tm-5', refCode: '#GRM-4105', branchId: 'olaya', barberId: 'barber-omar', serviceIds: ['srv-scissor-cut'], date: tomorrow, startTime: '14:30', durationMinutes: 60, totalPrice: 120, customerName: 'رامي القحطاني', customerPhone: '+966 50 666 7705', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
+    { id: 'sys-tm-1', refCode: '#THB-4101', branchId: 'olaya', barberId: 'barber-tariq', serviceIds: ['srv-skin-fade'], date: tomorrow, startTime: '11:00', durationMinutes: 60, totalPrice: 110, customerName: 'عمر الدوسري', customerPhone: '+966 50 666 7701', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
+    { id: 'sys-tm-2', refCode: '#THB-4102', branchId: 'olaya', barberId: 'barber-karim', serviceIds: ['srv-royal-beard'], date: tomorrow, startTime: '16:30', durationMinutes: 30, totalPrice: 75, customerName: 'إبراهيم الصالح', customerPhone: '+966 50 666 7702', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
+    { id: 'sys-tm-3', refCode: '#THB-4103', branchId: 'olaya', barberId: 'barber-faisal', serviceIds: ['srv-cut-beard-duo'], date: tomorrow, startTime: '20:00', durationMinutes: 60, totalPrice: 155, customerName: 'مشعل العبدالله', customerPhone: '+966 50 666 7703', paymentMethod: 'online_preview', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
+    { id: 'sys-tm-4', refCode: '#THB-4104', branchId: 'hittin', barberId: 'barber-youssef', serviceIds: ['srv-skin-fade'], date: tomorrow, startTime: '17:00', durationMinutes: 60, totalPrice: 110, customerName: 'طلال المالكي', customerPhone: '+966 50 666 7704', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
+    { id: 'sys-tm-5', refCode: '#THB-4105', branchId: 'olaya', barberId: 'barber-omar', serviceIds: ['srv-scissor-cut'], date: tomorrow, startTime: '14:30', durationMinutes: 60, totalPrice: 120, customerName: 'رامي القحطاني', customerPhone: '+966 50 666 7705', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
 
     // Day after tomorrow
-    { id: 'sys-da-1', refCode: '#GRM-5101', branchId: 'olaya', barberId: 'barber-tariq', serviceIds: ['srv-cut-beard-duo'], date: dayAfter, startTime: '15:00', durationMinutes: 60, totalPrice: 155, customerName: 'زياد السليم', customerPhone: '+966 50 777 8801', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
-    { id: 'sys-da-2', refCode: '#GRM-5102', branchId: 'olaya', barberId: 'barber-faisal', serviceIds: ['srv-vip-obsidian'], date: dayAfter, startTime: '18:30', durationMinutes: 90, totalPrice: 260, customerName: 'محمد الرشيد', customerPhone: '+966 50 777 8802', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
+    { id: 'sys-da-1', refCode: '#THB-5101', branchId: 'olaya', barberId: 'barber-tariq', serviceIds: ['srv-cut-beard-duo'], date: dayAfter, startTime: '15:00', durationMinutes: 60, totalPrice: 155, customerName: 'زياد السليم', customerPhone: '+966 50 777 8801', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
+    { id: 'sys-da-2', refCode: '#THB-5102', branchId: 'olaya', barberId: 'barber-faisal', serviceIds: ['srv-vip-obsidian'], date: dayAfter, startTime: '18:30', durationMinutes: 90, totalPrice: 260, customerName: 'محمد الرشيد', customerPhone: '+966 50 777 8802', paymentMethod: 'shop', status: 'upcoming', isSeedSystemBooking: true, createdAt: nowIso },
   ];
 };
 
@@ -908,8 +908,8 @@ export const INITIAL_NOTIFICATIONS: AppNotification[] = [
     id: 'notif-1',
     title: { ar: 'تذكير بموعدك القادم', en: 'Upcoming Appointment Reminder' },
     message: {
-      ar: 'لديك حجز #GRM-8421 مع طارق المنصور غداً الساعة 6:00 مساءً.',
-      en: 'Your booking #GRM-8421 with Tariq Al-Mansour is tomorrow at 6:00 PM.',
+      ar: 'لديك حجز #THB-8421 مع طارق المنصور غداً الساعة 6:00 مساءً.',
+      en: 'Your booking #THB-8421 with Tariq Al-Mansour is tomorrow at 6:00 PM.',
     },
     timestamp: '2026-12-29T20:00:00',
     read: false,

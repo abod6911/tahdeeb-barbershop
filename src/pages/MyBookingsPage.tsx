@@ -25,6 +25,7 @@ import { buildWhatsAppShareUrl, downloadICSFile } from '../utils/calendarAndShar
 import { LuxuryImage } from '../components/LuxuryImage';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { QRCodeSVG } from '../components/QRCodeSVG';
+import { buildBookingPassRelativePath, buildBookingPassUrl } from '../utils/bookingPass';
 
 export const MyBookingsPage: React.FC = () => {
   const {
@@ -379,13 +380,25 @@ export const MyBookingsPage: React.FC = () => {
                 {formatTimeDisplay(qrTarget.startTime, language)}
               </p>
               <div className="mt-5">
-                <QRCodeSVG
-                  value={`GROOMER|${qrTarget.refCode}|${qrTarget.date}|${qrTarget.startTime}`}
-                />
+                <QRCodeSVG value={buildBookingPassUrl(qrTarget)} size={160} />
               </div>
               <p className="mt-4 text-xs text-[var(--text-muted)]">
                 {UI_TEXT.booking.scanHint[language]}
               </p>
+              <a
+                href={buildBookingPassRelativePath(qrTarget)}
+                onClick={(e) => {
+                  e.preventDefault();
+                  const passPath = buildBookingPassRelativePath(qrTarget);
+                  setQrTarget(null);
+                  window.history.pushState({}, '', passPath);
+                  window.dispatchEvent(new PopStateEvent('popstate'));
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="mt-3 inline-flex min-h-[38px] items-center justify-center rounded-full bg-[var(--bg-elevated)] px-4 text-xs font-semibold text-[#E5C98B] hover:opacity-90"
+              >
+                {language === 'ar' ? 'فتح التذكرة الرقمية' : 'Open Digital Pass'}
+              </a>
             </motion.div>
           </div>
         )}

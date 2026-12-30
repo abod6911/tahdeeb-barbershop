@@ -11,7 +11,7 @@ export const PrivacyPage: React.FC = () => {
       ? [
           {
             title: '1. المعلومات التي نجمعها',
-            body: 'عند حجز موعد في صالون GROOMER، نطلب فقط المعلومات الضرورية لتأكيد خدمتك: الاسم الكامل، رقم الجوال للتواصل وتذكير الموعد، والملاحظات الاختيارية المتعلقة بقصة الشعر. في وضع العرض الحالي، تُحفظ هذه البيانات محلياً في متصفحك فقط عبر localStorage ولا تُرسل إلى خادم خارجي.',
+            body: 'عند حجز موعد في صالون تَهْذِيب، نطلب فقط المعلومات الضرورية لتأكيد خدمتك: الاسم الكامل، رقم الجوال للتواصل وتذكير الموعد، والملاحظات الاختيارية المتعلقة بقصة الشعر. في وضع العرض الحالي، تُحفظ هذه البيانات محلياً في متصفحك فقط عبر localStorage ولا تُرسل إلى خادم خارجي.',
           },
           {
             title: '2. كيف نستخدم بياناتك',
@@ -29,7 +29,7 @@ export const PrivacyPage: React.FC = () => {
       : [
           {
             title: '1. Information We Collect',
-            body: 'When booking at GROOMER, we only collect essentials needed to fulfill your visit: your full name, mobile number for appointment confirmation, and optional haircut notes. In this demo environment, booking data is stored locally in your browser (localStorage) and is not transmitted to external servers.',
+            body: 'When booking at TAHDEEB, we only collect essentials needed to fulfill your visit: your full name, mobile number for appointment confirmation, and optional haircut notes. In this demo environment, booking data is stored locally in your browser (localStorage) and is not transmitted to external servers.',
           },
           {
             title: '2. How We Use Your Data',

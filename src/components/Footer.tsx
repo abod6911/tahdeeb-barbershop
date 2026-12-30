@@ -150,7 +150,11 @@ export const Footer: React.FC = () => {
           style={{ borderTop: '1px solid var(--divider)' }}
         >
           <p>{UI_TEXT.footer.rights[language]}</p>
-          <p>{UI_TEXT.footer.builtNote[language]}</p>
+          <p>
+            {language === 'ar'
+              ? 'الرياض، المملكة العربية السعودية'
+              : 'Riyadh, Saudi Arabia'}
+          </p>
         </div>
       </div>
     </footer>

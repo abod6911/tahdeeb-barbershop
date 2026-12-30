@@ -85,12 +85,12 @@ export const UI_TEXT = {
   hero: {
     eyebrow: { ar: 'تجربة حلاقة استثنائية • الرياض', en: 'Signature Grooming Lounge • Riyadh' },
     headline: {
-      ar: 'شاهد إطلالتك القادمة — احجز قصتك خلال ثوانٍ',
-      en: 'See Your Next Look — Book Your Cut in Seconds',
+      ar: 'دقّة في كل تفصيلة.\nموعدك بانتظارك.',
+      en: 'Crafted to the Millimeter.\nYour Chair Awaits.',
     },
     subtitle: {
-      ar: 'نخبة من خبراء الحلاقة الرجالية، مواعيد فورية متاحة ومشغولة لحظياً، وأجواء فاخرة مصممة لأدق التفاصيل.',
-      en: 'Master barbers, real-time available vs. booked slots, and a dark editorial grooming ritual crafted down to every millimeter.',
+      ar: 'اختر حلاقك المفضّل والوقت المناسب لك في فرع العليا أو حطين — دون انتظار.',
+      en: 'Choose your barber and lock in an exact time at Al Olaya or Hittin — no waiting around.',
     },
     primaryCta: { ar: 'احجز موعدك الآن', en: 'Book Appointment' },
     secondaryCta: { ar: 'استكشف الحلاقين', en: 'Explore Barbers' },
@@ -105,7 +105,7 @@ export const UI_TEXT = {
   },
   home: {
     greeting: { ar: 'أهلاً بك،', en: 'Welcome back,' },
-    greetingGuest: { ar: 'أهلاً بك في جرومر', en: 'Welcome to GROOMER' },
+    greetingGuest: { ar: 'أهلاً بك في تَهْذِيب', en: 'Welcome to TAHDEEB' },
     greetingSub: { ar: 'اختر فرعك المفضل واحجز الموعد الأنسب لك بكل سهولة', en: 'Select your branch and lock in your next sharp look effortlessly.' },
     spotlightTag: { ar: 'توصية الخبراء', en: 'Curated Spotlight' },
     spotlightTitle: {
@@ -126,8 +126,11 @@ export const UI_TEXT = {
     trendingSub: { ar: 'إطلالات مختارة بعناية — اضغط لمعاينة التفاصيل أو الحجز الفوري', en: 'Handpicked editorial cuts — preview details or book directly.' },
     viewAll: { ar: 'عرض الكل', en: 'View All' },
     bookThisStyle: { ar: 'احجز هذه القصة', en: 'Book This Style' },
-    topBarbersTitle: { ar: 'نخبة الحلاقين', en: 'Master Barbers' },
-    topBarbersSub: { ar: 'توافر لحظي لأقرب موعد متاح لكل حلاق', en: 'Live next-available slot calculated directly from each barber’s schedule.' },
+    topBarbersTitle: { ar: 'حلاقو تَهْذِيب', en: 'Our Barbers' },
+    topBarbersSub: {
+      ar: 'اختر حلاقك واطّلع على أقرب موعد متاح اليوم',
+      en: 'Pick your barber and see their next open chair today.',
+    },
     nextAvailable: { ar: 'أقرب موعد:', en: 'Next:' },
     fullyBookedToday: { ar: 'مكتمل اليوم', en: 'Fully Booked Today' },
     offToday: { ar: 'إجازة اليوم', en: 'Off Today' },
@@ -316,19 +319,15 @@ export const UI_TEXT = {
   },
   footer: {
     about: {
-      ar: 'مساحة عناية رجالية فاخرة تجمع دقة الحلاقة الكلاسيكية بروح التصميم العصري وحجز المواعيد الفوري.',
-      en: 'A dark luxury grooming lounge pairing precision barbering with effortless real-time booking.',
+      ar: 'صالون حلاقة رجالي في الرياض يعتني بتفاصيل القصة واللحية، مع حجز مباشر للمواعيد.',
+      en: 'A Riyadh grooming house focused on precision haircuts, beard craft, and direct appointment booking.',
     },
     linksTitle: { ar: 'روابط سريعة', en: 'Quick Links' },
     branchesTitle: { ar: 'فروعنا', en: 'Our Branches' },
     hoursTitle: { ar: 'ساعات العمل', en: 'Working Hours' },
     rights: {
-      ar: '© 2026 GROOMER. جميع الحقوق محفوظة.',
-      en: '© 2026 GROOMER. All rights reserved.',
-    },
-    builtNote: {
-      ar: 'واجهة حجز تفاعلية جاهزة للربط مع Supabase',
-      en: 'Interactive booking architecture ready for Supabase integration',
+      ar: '© 2026 تَهْذِيب — حِرفَةُ الحِلاقة. جميع الحقوق محفوظة.',
+      en: '© 2026 TAHDEEB — Barber & Craft. All rights reserved.',
     },
   },
 } as const;

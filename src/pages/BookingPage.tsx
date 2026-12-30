@@ -50,6 +50,7 @@ import { buildWhatsAppShareUrl, downloadICSFile } from '../utils/calendarAndShar
 import { FieldErrors } from '../utils/validation';
 import { LuxuryImage } from '../components/LuxuryImage';
 import { QRCodeSVG } from '../components/QRCodeSVG';
+import { buildBookingPassRelativePath, buildBookingPassUrl } from '../utils/bookingPass';
 
 const STEP_CATS: ServiceCategory[] = ['all', 'haircuts', 'skin-fade', 'beard', 'vip', 'skincare', 'kids'];
 
@@ -279,7 +280,7 @@ export const BookingPage: React.FC = () => {
     );
 
     return (
-      <div className="mx-auto max-w-3xl px-5 pb-32 pt-10 sm:px-6 lg:pt-16">
+      <div className="mx-auto max-w-3xl px-5 pb-36 pt-10 sm:px-6 lg:pb-24 lg:pt-16">
         <motion.div
           initial={{ opacity: 0, scale: 0.97, y: 14 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -323,11 +324,26 @@ export const BookingPage: React.FC = () => {
 
             <div className="mt-7 flex flex-col items-center">
               <QRCodeSVG
-                value={`GROOMER|${lastConfirmedBooking.refCode}|${lastConfirmedBooking.date}|${lastConfirmedBooking.startTime}`}
+                value={buildBookingPassUrl(lastConfirmedBooking)}
+                size={168}
               />
               <p className="mt-3 text-xs text-[var(--text-muted)]">
                 {UI_TEXT.booking.scanHint[language]}
               </p>
+              <a
+                href={buildBookingPassRelativePath(lastConfirmedBooking)}
+                onClick={(e) => {
+                  e.preventDefault();
+                  const passPath = buildBookingPassRelativePath(lastConfirmedBooking);
+                  clearLastConfirmed();
+                  window.history.pushState({}, '', passPath);
+                  window.dispatchEvent(new PopStateEvent('popstate'));
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="mt-3 inline-flex min-h-[40px] items-center justify-center rounded-full bg-[var(--bg-elevated)] px-5 text-xs font-semibold text-[#E5C98B] transition hover:opacity-90"
+              >
+                {language === 'ar' ? 'فتح التذكرة الرقمية' : 'Open Digital Pass'}
+              </a>
             </div>
           </div>
 
@@ -890,26 +906,33 @@ export const BookingPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => updateDraft({ barberId: 'any', startTime: null })}
-                  className={`flex w-full items-center gap-4 rounded-3xl p-4 text-start ${
+                  className={`flex w-full items-center gap-4 rounded-3xl p-4 text-start transition ${
                     bookingDraft.barberId === 'any'
-                      ? 'bg-[var(--accent-soft)] ring-1 ring-[#A92616]'
-                      : 'bg-[var(--bg-subtle)] hover:bg-[var(--bg-elevated)]'
+                      ? 'bg-[var(--accent-soft)] ring-[1.5px] ring-[#A92616]'
+                      : 'bg-[var(--bg-subtle)] ring-1 ring-white/[0.06] hover:bg-[var(--bg-elevated)]'
                   }`}
                 >
-                  <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#A92616] text-white">
+                  <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#A92616] to-[#6D180E] text-white shadow-lg">
                     <Users className="h-6 w-6" strokeWidth={1.6} />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="font-display text-lg font-bold text-[var(--text-primary)]">
-                      {UI_TEXT.booking.anyBarber[language]}
-                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-display text-lg font-bold text-[var(--text-primary)]">
+                        {UI_TEXT.booking.anyBarber[language]}
+                      </p>
+                      <span className="rounded-full bg-[#C5A059]/12 px-2.5 py-0.5 text-[10px] font-semibold text-[#E5C98B]">
+                        {language === 'ar' ? 'الأسرع' : 'Fastest'}
+                      </span>
+                    </div>
                     <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
                       {UI_TEXT.booking.anyBarberDesc[language]}
                     </p>
                   </div>
                   <span
                     className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${
-                      bookingDraft.barberId === 'any' ? 'bg-[#A92616] text-white' : 'bg-[var(--bg-elevated)]'
+                      bookingDraft.barberId === 'any'
+                        ? 'bg-[#A92616] text-white'
+                        : 'bg-[var(--bg-elevated)]'
                     }`}
                   >
                     {bookingDraft.barberId === 'any' && (
@@ -932,58 +955,64 @@ export const BookingPage: React.FC = () => {
                         key={barber.id}
                         type="button"
                         onClick={() => updateDraft({ barberId: barber.id, startTime: null })}
-                        className={`flex items-center gap-3.5 rounded-3xl p-3.5 text-start ${
+                        className={`flex items-start gap-4 rounded-3xl p-4 text-start transition ${
                           active
-                            ? 'bg-[var(--accent-soft)] ring-1 ring-[#A92616]'
-                            : 'bg-[var(--bg-subtle)] hover:bg-[var(--bg-elevated)]'
+                            ? 'bg-[var(--accent-soft)] ring-[1.5px] ring-[#A92616]'
+                            : 'bg-[var(--bg-subtle)] ring-1 ring-white/[0.06] hover:bg-[var(--bg-elevated)]'
                         }`}
                       >
                         <LuxuryImage
                           src={barber.avatar}
                           alt={barber.name[language]}
-                          width={140}
-                          height={175}
-                          containerClassName="h-20 w-16 shrink-0 rounded-2xl"
+                          width={160}
+                          height={192}
+                          containerClassName="h-24 w-20 shrink-0 rounded-2xl ring-1 ring-white/10"
                           className="object-cover object-top"
                         />
-                        <div className="min-w-0 flex-1">
+                        <div className="flex min-w-0 flex-1 flex-col self-stretch">
                           <div className="flex items-start justify-between gap-2">
                             <p className="truncate font-display text-base font-bold text-[var(--text-primary)]">
                               {barber.name[language]}
                             </p>
-                            <span className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-amber-500">
-                              <Star className="h-3 w-3 fill-amber-400 text-amber-400" strokeWidth={1.6} />
-                              {barber.rating.toFixed(1)}
+                            <span
+                              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
+                                active ? 'bg-[#A92616] text-white' : 'bg-[var(--bg-elevated)]'
+                              }`}
+                            >
+                              {active && <Check className="h-3 w-3" strokeWidth={2.5} />}
                             </span>
                           </div>
-                          <p className="truncate text-xs text-[var(--text-secondary)]">
+                          <p className="mt-0.5 text-[11px] font-medium text-[#C5A059]">
+                            {barber.experienceYears} {UI_TEXT.barbers.yearsExp[language]} •{' '}
+                            {barber.title[language]}
+                          </p>
+                          <p className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">
                             {barber.specialty[language]}
                           </p>
-                          <div className="mt-2">
-                            {nextSlot ? (
-                              <span
-                                className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-semibold"
-                                style={{
-                                  backgroundColor: 'var(--status-open-bg)',
-                                  color: 'var(--status-open-text)',
-                                }}
-                              >
-                                {UI_TEXT.home.nextAvailable[language]}{' '}
-                                {nextSlot.isToday
-                                  ? formatTimeDisplay(nextSlot.time, language)
-                                  : `${
-                                      nextSlot.isTomorrow
-                                        ? language === 'ar'
-                                          ? 'غداً'
-                                          : 'Tmrw'
-                                        : nextSlot.date.slice(5)
-                                    } ${formatTimeDisplay(nextSlot.time, language)}`}
+                          <div className="mt-auto flex items-center justify-between gap-2 pt-2.5 text-[11px]">
+                            <span className="inline-flex items-center gap-1 font-medium text-[var(--text-secondary)]">
+                              <Clock className="h-3.5 w-3.5 text-[#C5A059]" strokeWidth={1.6} />
+                              <span className="tabular-nums text-[var(--text-primary)]">
+                                {nextSlot
+                                  ? nextSlot.isToday
+                                    ? `${UI_TEXT.home.nextAvailable[language]} ${formatTimeDisplay(
+                                        nextSlot.time,
+                                        language
+                                      )}`
+                                    : `${
+                                        nextSlot.isTomorrow
+                                          ? language === 'ar'
+                                            ? 'غداً'
+                                            : 'Tmrw'
+                                          : nextSlot.date.slice(5)
+                                      } ${formatTimeDisplay(nextSlot.time, language)}`
+                                  : UI_TEXT.home.fullyBookedToday[language]}
                               </span>
-                            ) : (
-                              <span className="text-[10px] text-[var(--text-muted)]">
-                                {UI_TEXT.home.fullyBookedToday[language]}
-                              </span>
-                            )}
+                            </span>
+                            <span className="inline-flex shrink-0 items-center gap-1 font-bold tabular-nums text-[#E5C98B]">
+                              <Star className="h-3 w-3 fill-[#C5A059] text-[#C5A059]" strokeWidth={1.6} />
+                              {barber.rating.toFixed(1)}
+                            </span>
                           </div>
                         </div>
                       </button>

@@ -26,6 +26,9 @@ const BookingPage = lazy(() =>
 const MyBookingsPage = lazy(() =>
   import('./pages/MyBookingsPage').then((m) => ({ default: m.MyBookingsPage }))
 );
+const BookingPassPage = lazy(() =>
+  import('./pages/BookingPassPage').then((m) => ({ default: m.BookingPassPage }))
+);
 const AdminPage = lazy(() =>
   import('./pages/AdminPage').then((m) => ({ default: m.AdminPage }))
 );
@@ -74,6 +77,8 @@ const AppShell: React.FC = () => {
         return <BookingPage />;
       case 'bookings':
         return <MyBookingsPage />;
+      case 'pass':
+        return <BookingPassPage />;
       case 'admin':
         return <AdminPage />;
       case 'privacy':

@@ -116,31 +116,43 @@ export const HomePage: React.FC = () => {
       manualBlocks,
     });
     const openToday = mergedToday.filter((s) => s.status === 'available').length;
-    const workingCount = barbers.filter((b) => b.workingDays.includes(todayIdx)).length;
+    const onDutyBarbers = barbers
+      .filter((b) => b.workingDays.includes(todayIdx))
+      .slice(0, 3)
+      .map((barber) => ({
+        barber,
+        nextSlot: getNextAvailableSlot(barber, bookings, manualBlocks, 30),
+      }));
 
-    // 7-point booking density curve across the day for animated hero SVG sparkline
-    const buckets = [10, 12, 14, 16, 18, 20, 22];
-    const counts = buckets.map((hour) => {
-      const hit = bookings.filter((bk) => {
-        if (bk.date !== todayStr || bk.status === 'cancelled') return false;
-        const h = Number(bk.startTime.split(':')[0]);
-        return h >= hour && h < hour + 2;
+    // 7 two-hour availability windows using real open slots
+    const windows = [
+      { hour: 10, labelAr: '10ص', labelEn: '10a' },
+      { hour: 12, labelAr: '12م', labelEn: '12p' },
+      { hour: 14, labelAr: '2م', labelEn: '2p' },
+      { hour: 16, labelAr: '4م', labelEn: '4p' },
+      { hour: 18, labelAr: '6م', labelEn: '6p' },
+      { hour: 20, labelAr: '8م', labelEn: '8p' },
+      { hour: 22, labelAr: '10م', labelEn: '10p' },
+    ];
+    const rawCounts = windows.map((w) => {
+      const openCount = mergedToday.filter((slot) => {
+        if (slot.status !== 'available') return false;
+        const h = Number(slot.time.split(':')[0]);
+        return h >= w.hour && h < w.hour + 2;
       }).length;
-      return hit;
+      const totalCount = mergedToday.filter((slot) => {
+        const h = Number(slot.time.split(':')[0]);
+        return h >= w.hour && h < w.hour + 2;
+      }).length;
+      return { ...w, openCount, totalCount };
     });
-    const maxC = Math.max(2, ...counts);
-    const points = counts.map((c, i) => {
-      const x = (i / (buckets.length - 1)) * 220;
-      const y = 66 - (c / maxC) * 46;
-      return { x, y, c };
-    });
+    const maxOpen = Math.max(1, ...rawCounts.map((b) => b.openCount));
+    const hourlyBars = rawCounts.map((b) => ({
+      ...b,
+      pct: b.openCount === 0 ? 10 : Math.max(22, Math.round((b.openCount / maxOpen) * 100)),
+    }));
 
-    const linePath = points
-      .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
-      .join(' ');
-    const areaPath = `${linePath} L 220 74 L 0 74 Z`;
-
-    return { openToday, workingCount, linePath, areaPath, totalToday: mergedToday.length };
+    return { openToday, onDutyBarbers, hourlyBars };
   }, [barbers, bookings, manualBlocks, todayStr, todayIdx]);
 
   const scrollCarousel = (direction: 'prev' | 'next') => {
@@ -173,8 +185,8 @@ export const HomePage: React.FC = () => {
             src={HERO_IMAGE}
             alt={
               language === 'ar'
-                ? 'تصميم داخلي فاخر لصالون جرومر بإضاءة هادئة ومقعد حلاقة أسود'
-                : 'Moody dark luxury interior of GROOMER barbershop lounge with black leather chair'
+                ? 'تصميم داخلي فاخر لصالون تَهْذِيب بإضاءة هادئة ومقعد حلاقة أسود'
+                : 'Moody dark luxury interior of TAHDEEB barbershop lounge with black leather chair'
             }
             width={1600}
             height={900}
@@ -207,7 +219,7 @@ export const HomePage: React.FC = () => {
               initial={prefersReduced ? false : { opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.55, delay: 0.05, ease: [0.32, 0.72, 0, 1] }}
-              className="font-display text-4xl font-extrabold leading-[1.18] text-white sm:text-5xl lg:text-[62px]"
+              className="whitespace-pre-line font-display text-4xl font-extrabold leading-[1.22] text-white sm:text-5xl lg:text-[60px]"
             >
               {UI_TEXT.hero.headline[language]}
             </motion.h1>
@@ -263,96 +275,145 @@ export const HomePage: React.FC = () => {
                 rotateY: cardRotateY,
                 transformStyle: 'preserve-3d',
               }}
-              className="grain-overlay overflow-hidden rounded-[28px] bg-[#141417]/88 p-7 shadow-2xl backdrop-blur-xl"
+              className="relative overflow-hidden rounded-[28px] bg-[#111114]/92 p-7 shadow-[0_24px_80px_rgba(0,0,0,0.65)] ring-1 ring-white/[0.07] backdrop-blur-2xl"
             >
+              {/* Delicate top brass hairline */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-transparent via-[#C5A059]/45 to-transparent"
+              />
+
               <div className="relative z-10 space-y-6">
-                <div className="flex items-center justify-between gap-3">
+                {/* Header */}
+                <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-xs font-medium text-[#A1A1AA]">
+                    <p className="text-[11px] font-medium text-[#C5A059]">
                       {selectedBranch.name[language]}
                     </p>
-                    <p className="mt-1 font-display text-lg font-bold text-white">
-                      {language === 'ar' ? 'جدول اليوم المباشر' : 'Today’s Live Schedule'}
+                    <p className="mt-0.5 font-display text-xl font-bold text-white">
+                      {language === 'ar' ? 'مواعيد اليوم' : 'Today’s Chairs'}
                     </p>
                   </div>
-                  <span className="rounded-full bg-[#1E1E24] px-3 py-1 text-xs font-medium text-[#D0D0D8]">
-                    {isOpenNow ? UI_TEXT.hero.openNow[language] : UI_TEXT.hero.closedNow[language]}
+                  <span className="rounded-full bg-white/[0.06] px-3 py-1.5 text-[11px] font-medium text-[#D4D4DC]">
+                    {isOpenNow && todayHours
+                      ? language === 'ar'
+                        ? `مفتوح حتى ${formatTimeDisplay(todayHours.close, 'ar')}`
+                        : `Open until ${formatTimeDisplay(todayHours.close, 'en')}`
+                      : UI_TEXT.hero.closedNow[language]}
                   </span>
                 </div>
 
-                {/* Animated Metric Counters */}
-                <div className="grid grid-cols-3 gap-4">
-                  <div className="rounded-2xl bg-[#0E0E11] p-4">
-                    <p className="font-display text-3xl font-extrabold text-white">
-                      <CountUpNumber value={liveMetrics.openToday} delayMs={1150} />
-                    </p>
-                    <p className="mt-1 text-[11px] text-[#A1A1AA]">
-                      {language === 'ar' ? 'موعد متاح' : 'Open slots'}
-                    </p>
+                {/* Interactive On-Duty Barbers List */}
+                <div className="space-y-2.5">
+                  {liveMetrics.onDutyBarbers.map(({ barber, nextSlot }) => (
+                    <button
+                      key={barber.id}
+                      type="button"
+                      onClick={() => startBookingWithBarber(barber.id)}
+                      className="group flex w-full items-center gap-3 rounded-2xl bg-white/[0.03] px-3.5 py-2.5 text-start transition hover:bg-white/[0.07]"
+                    >
+                      <LuxuryImage
+                        src={barber.avatar}
+                        alt={barber.name[language]}
+                        width={80}
+                        height={80}
+                        containerClassName="h-10 w-10 shrink-0 rounded-full ring-1 ring-white/10"
+                        className="object-cover object-top"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-bold text-white">
+                          {barber.name[language]}
+                        </p>
+                        <p className="truncate text-[11px] text-[#A1A1AA]">
+                          {barber.specialty[language]}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <span className="rounded-full bg-[#C5A059]/12 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-[#E5C98B]">
+                          {nextSlot
+                            ? formatTimeDisplay(nextSlot.time, language)
+                            : UI_TEXT.home.fullyBookedToday[language]}
+                        </span>
+                        {dir === 'rtl' ? (
+                          <ChevronLeft
+                            className="h-3.5 w-3.5 text-[#71717A] transition group-hover:-translate-x-0.5 group-hover:text-white"
+                            strokeWidth={1.8}
+                          />
+                        ) : (
+                          <ChevronRight
+                            className="h-3.5 w-3.5 text-[#71717A] transition group-hover:translate-x-0.5 group-hover:text-white"
+                            strokeWidth={1.8}
+                          />
+                        )}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+
+                {/* Architectural Hourly Availability Bars */}
+                <div className="rounded-2xl bg-white/[0.025] p-4">
+                  <div className="mb-3 flex items-center justify-between gap-2 text-[11px]">
+                    <span className="font-medium text-[#A1A1AA]">
+                      {language === 'ar' ? 'التوافر حسب الساعة' : 'Hourly Availability'}
+                    </span>
+                    <span className="font-semibold tabular-nums text-white">
+                      <CountUpNumber value={liveMetrics.openToday} delayMs={1150} />{' '}
+                      <span className="font-normal text-[#A1A1AA]">
+                        {language === 'ar' ? 'موعد متاح' : 'open'}
+                      </span>
+                    </span>
                   </div>
-                  <div className="rounded-2xl bg-[#0E0E11] p-4">
-                    <p className="font-display text-3xl font-extrabold text-white">
-                      <CountUpNumber value={liveMetrics.workingCount} delayMs={1250} />
-                    </p>
-                    <p className="mt-1 text-[11px] text-[#A1A1AA]">
-                      {language === 'ar' ? 'حلاق متواجد' : 'On shift'}
-                    </p>
-                  </div>
-                  <div className="rounded-2xl bg-[#0E0E11] p-4">
-                    <p className="font-display text-3xl font-extrabold text-white">
-                      <CountUpNumber value={selectedBranch.rating} decimals={1} delayMs={1350} />
-                    </p>
-                    <p className="mt-1 text-[11px] text-[#A1A1AA]">
-                      {UI_TEXT.hero.ratingLabel[language]}
-                    </p>
+
+                  <div className="grid grid-cols-7 items-end gap-2">
+                    {liveMetrics.hourlyBars.map((bar, idx) => (
+                      <div key={bar.hour} className="flex flex-col items-center gap-2">
+                        <div className="flex h-16 w-full items-end overflow-hidden rounded-full bg-white/[0.05]">
+                          <motion.div
+                            initial={prefersReduced ? { scaleY: 1 } : { scaleY: 0 }}
+                            animate={{ scaleY: 1 }}
+                            transition={{
+                              duration: 0.55,
+                              delay: 1.15 + idx * 0.06,
+                              ease: [0.32, 0.72, 0, 1],
+                            }}
+                            style={{
+                              height: `${bar.pct}%`,
+                              transformOrigin: 'bottom',
+                              background:
+                                bar.openCount === 0
+                                  ? 'rgba(255,255,255,0.1)'
+                                  : 'linear-gradient(to top, #A92616 0%, #C5A059 100%)',
+                            }}
+                            className="w-full rounded-full"
+                          />
+                        </div>
+                        <span className="text-[10px] tabular-nums text-[#8F8F99]">
+                          {language === 'ar' ? bar.labelAr : bar.labelEn}
+                        </span>
+                      </div>
+                    ))}
                   </div>
                 </div>
 
-                {/* Animated Demand Curve (Live SVG Path) */}
-                <div className="rounded-2xl bg-[#0E0E11] p-4">
-                  <div className="mb-2 flex items-center justify-between text-[11px] text-[#A1A1AA]">
-                    <span>
-                      {language === 'ar' ? 'كثافة الحجوزات اليوم' : 'Booking flow today'}
+                {/* Refined Footer Strip */}
+                <div className="flex items-center justify-between border-t border-white/[0.06] pt-4 text-xs">
+                  <div className="flex items-center gap-1.5 text-[#D4D4DC]">
+                    <Star className="h-3.5 w-3.5 fill-[#C5A059] text-[#C5A059]" strokeWidth={1.6} />
+                    <span className="font-bold tabular-nums text-white">
+                      {selectedBranch.rating.toFixed(1)}
                     </span>
-                    <span dir="ltr" className="text-[#D4D4DC]">
-                      10 AM – 10 PM
+                    <span className="text-[#8F8F99]">
+                      ({selectedBranch.reviewCount} {UI_TEXT.hero.reviewsWord[language]})
                     </span>
                   </div>
-                  <svg
-                    viewBox="0 0 220 76"
-                    className="h-20 w-full overflow-visible"
-                    role="img"
-                    aria-label={
-                      language === 'ar'
-                        ? 'مخطط كثافة حجوزات اليوم'
-                        : 'Today appointment booking curve'
-                    }
+                  <button
+                    type="button"
+                    onClick={() => navigateTo('book')}
+                    className="inline-flex items-center gap-1.5 font-semibold text-[#E5C98B] transition hover:text-white"
                   >
-                    <defs>
-                      <linearGradient id="groomerCurveFill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#A92616" stopOpacity="0.42" />
-                        <stop offset="100%" stopColor="#A92616" stopOpacity="0" />
-                      </linearGradient>
-                    </defs>
-                    <motion.path
-                      d={liveMetrics.areaPath}
-                      fill="url(#groomerCurveFill)"
-                      initial={prefersReduced ? { opacity: 1 } : { opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      transition={{ duration: 0.7, delay: 1.35 }}
-                    />
-                    <motion.path
-                      d={liveMetrics.linePath}
-                      fill="none"
-                      stroke="#E0503E"
-                      strokeWidth="2.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      initial={prefersReduced ? { pathLength: 1 } : { pathLength: 0 }}
-                      animate={{ pathLength: 1 }}
-                      transition={{ duration: 1.15, delay: 1.15, ease: [0.32, 0.72, 0, 1] }}
-                    />
-                  </svg>
+                    {UI_TEXT.home.qaQuickBook[language]}
+                    <ForwardIcon className="h-3.5 w-3.5" strokeWidth={1.8} />
+                  </button>
                 </div>
               </div>
             </motion.div>
@@ -722,66 +783,85 @@ export const HomePage: React.FC = () => {
               return (
                 <div
                   key={barber.id}
-                  onClick={() => setSelectedBarberId(barber.id)}
-                  className="surface-card group cursor-pointer overflow-hidden rounded-3xl transition duration-300"
+                  className="group flex flex-col overflow-hidden rounded-[26px] bg-[var(--bg-surface)] ring-1 ring-white/[0.06] transition-all duration-300 hover:-translate-y-1 hover:ring-[#C5A059]/35"
                 >
-                  <div className="relative aspect-[3/4] w-full">
+                  {/* Unobstructed Portrait */}
+                  <div
+                    onClick={() => setSelectedBarberId(barber.id)}
+                    className="relative aspect-[4/3.6] w-full cursor-pointer overflow-hidden"
+                  >
                     <LuxuryImage
                       src={barber.avatar}
                       alt={`${barber.name[language]} — ${barber.title[language]}`}
                       width={600}
-                      height={800}
+                      height={540}
                       containerClassName="h-full w-full"
-                      className="object-cover object-top transition-transform duration-700 group-hover:scale-105"
+                      className="object-cover object-top transition-transform duration-700 group-hover:scale-[1.04]"
                     />
                     <div
                       aria-hidden="true"
-                      className="absolute inset-0"
+                      className="pointer-events-none absolute inset-x-0 bottom-0 h-20"
                       style={{
                         background:
-                          'linear-gradient(to top, rgba(11,11,13,0.95) 8%, rgba(11,11,13,0.38) 48%, transparent 78%)',
+                          'linear-gradient(to top, var(--bg-surface) 0%, transparent 100%)',
                       }}
                     />
 
-                    <div className="absolute top-3.5 end-3.5 inline-flex items-center gap-1 rounded-full bg-black/55 px-2.5 py-1 text-xs font-bold text-white backdrop-blur-md">
-                      <Star className="h-3 w-3 fill-amber-400 text-amber-400" strokeWidth={1.6} />
-                      {barber.rating.toFixed(1)}
+                    <div className="absolute top-3.5 end-3.5 inline-flex items-center gap-1 rounded-full bg-black/60 px-2.5 py-1 text-xs font-bold text-white backdrop-blur-md">
+                      <Star className="h-3 w-3 fill-[#C5A059] text-[#C5A059]" strokeWidth={1.6} />
+                      <span className="tabular-nums">{barber.rating.toFixed(1)}</span>
                     </div>
+                  </div>
 
-                    <div className="absolute bottom-0 inset-x-0 p-5">
-                      {nextSlot ? (
-                        <span className="inline-flex items-center rounded-full bg-emerald-950/80 px-3 py-1 text-[11px] font-semibold text-emerald-300 backdrop-blur-md">
-                          {UI_TEXT.home.nextAvailable[language]}{' '}
-                          {nextSlot.isToday
-                            ? formatTimeDisplay(nextSlot.time, language)
-                            : `${
-                                nextSlot.isTomorrow
-                                  ? language === 'ar'
-                                    ? 'غداً'
-                                    : 'Tmrw'
-                                  : nextSlot.date.slice(5)
-                              } ${formatTimeDisplay(nextSlot.time, language)}`}
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center rounded-full bg-black/75 px-3 py-1 text-[11px] text-[#D0D0D8]">
-                          {UI_TEXT.home.fullyBookedToday[language]}
-                        </span>
-                      )}
-
-                      <h3 className="mt-3 font-display text-lg font-bold text-white">
+                  {/* Structured Craft Body */}
+                  <div className="flex flex-1 flex-col p-5 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedBarberId(barber.id)}
+                      className="text-start"
+                    >
+                      <p className="text-[11px] font-medium text-[#C5A059]">
+                        {barber.title[language]} • {barber.experienceYears}{' '}
+                        {UI_TEXT.barbers.yearsExp[language]}
+                      </p>
+                      <h3 className="mt-1 font-display text-lg font-bold text-[var(--text-primary)]">
                         {barber.name[language]}
                       </h3>
-                      <p className="text-xs text-[#D0D0D8]">{barber.specialty[language]}</p>
+                      <p className="mt-0.5 line-clamp-1 text-xs text-[var(--text-secondary)]">
+                        {barber.specialty[language]}
+                      </p>
+                    </button>
+
+                    <div
+                      className="mt-auto flex items-center justify-between gap-3 pt-4"
+                      style={{ marginTop: '1rem', borderTop: '1px solid var(--divider)' }}
+                    >
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-medium text-[var(--text-muted)]">
+                          {language === 'ar' ? 'أقرب موعد' : 'Next slot'}
+                        </p>
+                        <p className="mt-0.5 truncate text-xs font-bold tabular-nums text-[var(--text-primary)]">
+                          {nextSlot
+                            ? nextSlot.isToday
+                              ? formatTimeDisplay(nextSlot.time, language)
+                              : `${
+                                  nextSlot.isTomorrow
+                                    ? language === 'ar'
+                                      ? 'غداً'
+                                      : 'Tmrw'
+                                    : nextSlot.date.slice(5)
+                                } ${formatTimeDisplay(nextSlot.time, language)}`
+                            : UI_TEXT.home.fullyBookedToday[language]}
+                        </p>
+                      </div>
 
                       <button
                         type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          startBookingWithBarber(barber.id);
-                        }}
-                        className="cta-primary mt-3.5 min-h-[44px] w-full rounded-full text-xs font-semibold"
+                        onClick={() => startBookingWithBarber(barber.id)}
+                        className="cta-primary inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full px-5 text-xs font-bold"
                       >
-                        {UI_TEXT.barbers.bookWith[language]} {barber.name[language].split(' ')[0]}
+                        <Scissors className="h-3.5 w-3.5" strokeWidth={1.7} />
+                        {language === 'ar' ? 'احجز' : 'Book'}
                       </button>
                     </div>
                   </div>

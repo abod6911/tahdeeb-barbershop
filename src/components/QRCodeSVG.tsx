@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import QRCode from 'qrcode';
 
 interface QRCodeSVGProps {
   value: string;
@@ -6,99 +7,49 @@ interface QRCodeSVGProps {
   className?: string;
 }
 
-/** Deterministic crisp SVG QR-style booking pass visual */
-export const QRCodeSVG: React.FC<QRCodeSVGProps> = ({ value, size = 148, className = '' }) => {
-  const modules = useMemo(() => {
-    const grid = 21;
-    const matrix: boolean[][] = Array.from({ length: grid }, () =>
-      Array.from({ length: grid }, () => false)
-    );
-    const reserved: boolean[][] = Array.from({ length: grid }, () =>
-      Array.from({ length: grid }, () => false)
-    );
+/**
+ * Genuine ISO/IEC 18004 scannable QR code rendered as a single crisp SVG path
+ * with a standard 4-module quiet zone for instant iOS/Android camera scanning.
+ */
+export const QRCodeSVG: React.FC<QRCodeSVGProps> = ({ value, size = 168, className = '' }) => {
+  const { pathData, viewBoxSize } = useMemo(() => {
+    const qr = QRCode.create(value || 'https://tahdeeb-barbershop.pages.dev/', {
+      errorCorrectionLevel: 'M',
+    });
+    const moduleCount = qr.modules.size;
+    const margin = 4;
+    const total = moduleCount + margin * 2;
 
-    const drawFinder = (r0: number, c0: number) => {
-      for (let r = -1; r <= 7; r++) {
-        for (let c = -1; c <= 7; c++) {
-          const rr = r0 + r;
-          const cc = c0 + c;
-          if (rr < 0 || rr >= grid || cc < 0 || cc >= grid) continue;
-          reserved[rr][cc] = true;
-          const inOuter = r === 0 || r === 6 || c === 0 || c === 6;
-          const inCore = r >= 2 && r <= 4 && c >= 2 && c <= 4;
-          const inBox = r >= 0 && r <= 6 && c >= 0 && c <= 6;
-          matrix[rr][cc] = inBox && (inOuter || inCore);
-        }
-      }
-    };
-
-    drawFinder(0, 0);
-    drawFinder(0, grid - 7);
-    drawFinder(grid - 7, 0);
-
-    // Timing patterns
-    for (let i = 8; i < grid - 8; i++) {
-      reserved[6][i] = true;
-      reserved[i][6] = true;
-      matrix[6][i] = i % 2 === 0;
-      matrix[i][6] = i % 2 === 0;
-    }
-
-    // Deterministic hash stream from value
-    let seed = 2166136261;
-    for (let i = 0; i < value.length; i++) {
-      seed ^= value.charCodeAt(i);
-      seed = Math.imul(seed, 16777619);
-    }
-
-    const nextBit = () => {
-      seed ^= seed << 13;
-      seed ^= seed >>> 17;
-      seed ^= seed << 5;
-      return (seed >>> 0) % 100 < 52;
-    };
-
-    for (let r = 0; r < grid; r++) {
-      for (let c = 0; c < grid; c++) {
-        if (!reserved[r][c]) {
-          matrix[r][c] = nextBit();
+    const segments: string[] = [];
+    for (let r = 0; r < moduleCount; r++) {
+      for (let c = 0; c < moduleCount; c++) {
+        if (qr.modules.get(r, c)) {
+          segments.push(`M${c + margin},${r + margin}h1v1h-1z`);
         }
       }
     }
 
-    return { grid, matrix };
+    return {
+      pathData: segments.join(''),
+      viewBoxSize: total,
+    };
   }, [value]);
-
-  const cellSize = size / (modules.grid + 4);
-  const offset = cellSize * 2;
 
   return (
     <div
-      className={`inline-flex items-center justify-center rounded-2xl border border-white/10 bg-white p-2.5 shadow-xl ${className}`}
+      className={`inline-flex items-center justify-center rounded-2xl bg-white p-2 shadow-xl ring-1 ring-black/10 ${className}`}
       aria-label={`QR Code for ${value}`}
     >
       <svg
         width={size}
         height={size}
-        viewBox={`0 0 ${size} ${size}`}
+        viewBox={`0 0 ${viewBoxSize} ${viewBoxSize}`}
         shapeRendering="crispEdges"
+        role="img"
+        aria-label={`Scannable QR code: ${value}`}
       >
-        <rect x="0" y="0" width={size} height={size} fill="#FFFFFF" />
-        {modules.matrix.map((row, r) =>
-          row.map((on, c) =>
-            on ? (
-              <rect
-                key={`${r}-${c}`}
-                x={offset + c * cellSize}
-                y={offset + r * cellSize}
-                width={cellSize + 0.05}
-                height={cellSize + 0.05}
-                rx={cellSize * 0.12}
-                fill="#0B0B0D"
-              />
-            ) : null
-          )
-        )}
+        <rect x="0" y="0" width={viewBoxSize} height={viewBoxSize} fill="#FFFFFF" />
+        <path d={pathData} fill="#000000" />
       </svg>
     </div>
   );

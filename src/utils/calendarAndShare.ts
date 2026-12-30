@@ -3,7 +3,7 @@ import { formatDisplayDate, formatTimeDisplay, minutesToTime, timeToMinutes } fr
 
 export const generateBookingRef = (): string => {
   const num = Math.floor(1000 + Math.random() * 8999);
-  return `#GRM-${num}`;
+  return `#THB-${num}`;
 };
 
 const pad2 = (n: number): string => String(n).padStart(2, '0');
@@ -28,8 +28,8 @@ export const downloadICSFile = (
   const endTime = minutesToTime(timeToMinutes(booking.startTime) + booking.durationMinutes);
   const end = toICSDateTime(booking.date, endTime);
   const serviceList = services.map((s) => s.name[lang]).join(' + ');
-  const summary = `GROOMER: ${serviceList || (lang === 'ar' ? 'موعد حلاقة' : 'Grooming Session')}`;
-  const location = branch ? `${branch.name[lang]} — ${branch.address[lang]}` : 'GROOMER Lounge';
+  const summary = `${lang === 'ar' ? 'تَهْذِيب' : 'TAHDEEB'}: ${serviceList || (lang === 'ar' ? 'موعد حلاقة' : 'Grooming Session')}`;
+  const location = branch ? `${branch.name[lang]} — ${branch.address[lang]}` : 'TAHDEEB Barber & Craft';
   const desc = [
     `${lang === 'ar' ? 'رقم الحجز' : 'Ref'}: ${booking.refCode}`,
     `${lang === 'ar' ? 'الحلاق' : 'Barber'}: ${barber ? barber.name[lang] : ''}`,
@@ -43,11 +43,11 @@ export const downloadICSFile = (
   const ics = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//GROOMER Luxury Barbershop//Booking Engine//EN',
+    'PRODID:-//TAHDEEB Barber & Craft//Booking Engine//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     'BEGIN:VEVENT',
-    `UID:${booking.id}@groomer.sa`,
+    `UID:${booking.id}@tahdeeb.sa`,
     `DTSTAMP:${toICSDateTime(booking.date, booking.startTime)}Z`,
     `DTSTART:${start}`,
     `DTEND:${end}`,
@@ -63,7 +63,7 @@ export const downloadICSFile = (
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `GROOMER-${booking.refCode.replace('#', '')}.ics`;
+  link.download = `TAHDEEB-${booking.refCode.replace('#', '')}.ics`;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
@@ -83,7 +83,7 @@ export const buildWhatsAppShareUrl = (
   const message =
     lang === 'ar'
       ? [
-          `تأكيد موعد حلاقة — GROOMER`,
+          `تأكيد موعد حلاقة — تَهْذِيب`,
           `رقم الحجز: ${booking.refCode}`,
           `الفرع: ${branch?.name.ar ?? ''}`,
           `الحلاق: ${barber?.name.ar ?? ''}`,
@@ -93,7 +93,7 @@ export const buildWhatsAppShareUrl = (
           `الإجمالي: ${booking.totalPrice} ر.س`,
         ].join('\n')
       : [
-          `Appointment Confirmed — GROOMER`,
+          `Appointment Confirmed — TAHDEEB`,
           `Booking Ref: ${booking.refCode}`,
           `Branch: ${branch?.name.en ?? ''}`,
           `Barber: ${barber?.name.en ?? ''}`,

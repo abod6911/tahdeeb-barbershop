@@ -12,19 +12,19 @@ const META_MAP: Record<
   home: {
     path: '/',
     title: {
-      ar: 'GROOMER | صالون حلاقة فاخر وحجز المواعيد الفوري',
-      en: 'GROOMER | Luxury Barbershop & Real-Time Grooming Booking',
+      ar: 'تَهْذِيب | حِرفَةُ الحِلاقة — صالون حلاقة رجالي وحجز المواعيد',
+      en: 'TAHDEEB | Barber & Craft — Luxury Grooming & Booking',
     },
     desc: {
-      ar: 'تجربة حلاقة رجالية فاخرة في الرياض مع عرض فوري للأوقات المتاحة والمشغولة، نخبة الحلاقين، وحجز موعدك خلال ثوانٍ.',
-      en: 'Master barbers in Riyadh with real-time available vs. booked slots and effortless online appointment booking.',
+      ar: 'صالون حلاقة رجالي في الرياض يعتني بتفاصيل القصة واللحية، مع حجز مباشر للمواعيد المتاحة في فرعي العليا وحطين.',
+      en: 'A Riyadh grooming house focused on precision haircuts, beard craft, and direct appointment booking at Al Olaya and Hittin.',
     },
   },
   explore: {
     path: '/explore',
     title: {
-      ar: 'الخدمات والقصات | GROOMER',
-      en: 'Services & Styles Catalog | GROOMER',
+      ar: 'الخدمات والقصات | تَهْذِيب',
+      en: 'Services & Styles Catalog | TAHDEEB',
     },
     desc: {
       ar: 'تصفح كتالوج القصات العصرية والكلاسيكية وقائمة خدمات العناية الكاملة بالأسعار والمدة الزمنية.',
@@ -34,41 +34,52 @@ const META_MAP: Record<
   barbers: {
     path: '/barbers',
     title: {
-      ar: 'فريق الحلاقين | GROOMER',
-      en: 'Master Barbers | GROOMER',
+      ar: 'حلاقو تَهْذِيب | TAHDEEB',
+      en: 'Our Barbers | TAHDEEB',
     },
     desc: {
-      ar: 'تعرف على نخبة حلاقي جرومر واطلع على أعمالهم وتقييماتهم وأقرب موعد متاح لكل حلاق.',
-      en: 'Meet our master barbers, explore their portfolios, reviews, and live next-available time slots.',
+      ar: 'تعرف على حلاقي تَهْذِيب واطلع على أعمالهم وتقييماتهم وأقرب موعد متاح لكل حلاق.',
+      en: 'Meet our barbers, explore their portfolios, reviews, and live next-available chair.',
     },
   },
   book: {
     path: '/book',
     title: {
-      ar: 'احجز موعدك | GROOMER',
-      en: 'Book Appointment | GROOMER',
+      ar: 'احجز موعدك | تَهْذِيب',
+      en: 'Book Appointment | TAHDEEB',
     },
     desc: {
-      ar: 'اختر خدماتك وحلاقك والوقت المتاح مباشرة من الجدول الفوري مع تأكيد فوري ورمز QR.',
-      en: 'Select services, choose a barber, and lock in a live available slot with instant QR pass confirmation.',
+      ar: 'اختر خدماتك وحلاقك والوقت المتاح مباشرة من الجدول الفوري مع تأكيد فوري وتذكرة QR رقمية.',
+      en: 'Select services, choose a barber, and lock in a live available slot with a scannable QR pass.',
     },
   },
   bookings: {
     path: '/bookings',
     title: {
-      ar: 'حجوزاتي | GROOMER',
-      en: 'My Bookings | GROOMER',
+      ar: 'حجوزاتي | تَهْذِيب',
+      en: 'My Bookings | TAHDEEB',
     },
     desc: {
       ar: 'أدر حجوزاتك القادمة، أعد الجدولة، أو ألغِ الموعد مع تحرير الوقت فوراً في جدول الحلاق.',
       en: 'Manage upcoming appointments, reschedule, or cancel with instant live slot release.',
     },
   },
+  pass: {
+    path: '/pass',
+    title: {
+      ar: 'تذكرة الحجز الرقمية | تَهْذِيب',
+      en: 'Booking Pass | TAHDEEB',
+    },
+    desc: {
+      ar: 'تذكرة تأكيد الموعد الرقمية في صالون تَهْذِيب مع تفاصيل الحلاق والفرع والوقت.',
+      en: 'Digital check-in confirmation pass for your TAHDEEB appointment.',
+    },
+  },
   admin: {
     path: '/admin',
     title: {
-      ar: 'لوحة تحكم الجدول | GROOMER',
-      en: 'Schedule Control | GROOMER',
+      ar: 'لوحة تحكم الجدول | تَهْذِيب',
+      en: 'Schedule Control | TAHDEEB',
     },
     desc: {
       ar: 'إدارة مواعيد الحلاقين وإغلاق أو فتح الفترات الزمنية لحظياً.',
@@ -78,30 +89,30 @@ const META_MAP: Record<
   privacy: {
     path: '/privacy',
     title: {
-      ar: 'سياسة الخصوصية | GROOMER',
-      en: 'Privacy Policy | GROOMER',
+      ar: 'سياسة الخصوصية | تَهْذِيب',
+      en: 'Privacy Policy | TAHDEEB',
     },
     desc: {
-      ar: 'كيف يجمع صالون جرومر بيانات الحجز ويحميها، وخيارات إدارة ملفات الارتباط.',
-      en: 'How GROOMER handles booking information, local storage, and cookie preferences.',
+      ar: 'كيف يجمع صالون تَهْذِيب بيانات الحجز ويحميها، وخيارات إدارة ملفات الارتباط.',
+      en: 'How TAHDEEB handles booking information, local storage, and cookie preferences.',
     },
   },
   terms: {
     path: '/terms',
     title: {
-      ar: 'الشروط والأحكام | GROOMER',
-      en: 'Terms & Conditions | GROOMER',
+      ar: 'الشروط والأحكام | تَهْذِيب',
+      en: 'Terms & Conditions | TAHDEEB',
     },
     desc: {
-      ar: 'شروط الحجز، سياسة الإلغاء وإعادة الجدولة، وأحكام استخدام منصة جرومر.',
-      en: 'Appointment booking terms, cancellation policy, and platform guidelines for GROOMER.',
+      ar: 'شروط الحجز، سياسة الإلغاء وإعادة الجدولة، وأحكام استخدام منصة تَهْذِيب.',
+      en: 'Appointment booking terms, cancellation policy, and platform guidelines for TAHDEEB.',
     },
   },
   'not-found': {
     path: '/404',
     title: {
-      ar: 'الصفحة غير موجودة (404) | GROOMER',
-      en: 'Page Not Found (404) | GROOMER',
+      ar: 'الصفحة غير موجودة (404) | تَهْذِيب',
+      en: 'Page Not Found (404) | TAHDEEB',
     },
     desc: {
       ar: 'لم نتمكن من العثور على الصفحة المطلوبة. عد إلى الرئيسية أو احجز موعدك.',
@@ -116,6 +127,7 @@ export const TAB_PATHS: Record<Exclude<AppTab, 'not-found'>, string> = {
   barbers: '/barbers',
   book: '/book',
   bookings: '/bookings',
+  pass: '/pass',
   admin: '/admin',
   privacy: '/privacy',
   terms: '/terms',

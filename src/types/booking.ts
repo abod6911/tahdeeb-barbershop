@@ -13,6 +13,7 @@ export type AppTab =
   | 'barbers'
   | 'book'
   | 'bookings'
+  | 'pass'
   | 'admin'
   | 'privacy'
   | 'terms'

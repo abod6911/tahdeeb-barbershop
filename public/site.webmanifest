@@ -1,7 +1,7 @@
 {
-  "name": "GROOMER — Luxury Barbershop & Grooming",
-  "short_name": "GROOMER",
-  "description": "Luxury men's grooming lounge with real-time barber availability and instant appointment booking.",
+  "name": "TAHDEEB — تَهْذِيب حِرفَةُ الحِلاقة",
+  "short_name": "TAHDEEB",
+  "description": "Riyadh grooming house focused on precision haircuts, beard craft, and direct appointment booking.",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#0B0B0D",
