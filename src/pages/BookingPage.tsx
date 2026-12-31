@@ -115,8 +115,10 @@ export const BookingPage: React.FC = () => {
     scrollToTopClean();
   };
 
-  // Unified back handler: edge-swipe steps smoothly 3 -> 2 -> 1 -> previous page
+  // Unified back handler: only registered when there is an inner step/sheet/confirmation to unwind
   useEffect(() => {
+    const hasInnerState = mobileSummaryOpen || Boolean(lastConfirmedBooking) || bookingDraft.step > 1;
+    if (!hasInnerState) return;
     return registerBackHandler('booking-wizard', () => {
       if (mobileSummaryOpen) {
         setMobileSummaryOpen(false);

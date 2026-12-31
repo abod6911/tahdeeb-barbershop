@@ -35,7 +35,7 @@ function isInsideInteractiveOrHorizontalScroll(target: EventTarget | null): bool
  * Never intercepts vertical scrolling or horizontal carousels/date strips.
  */
 export const SwipeBackHandler: React.FC = () => {
-  const { canGoBack, goBack } = useBooking();
+  const { activeTab, canGoBack, goBack } = useBooking();
   const prefersReduced = useReducedMotion();
 
   const [uiState, setUiState] = useState<{
@@ -66,10 +66,28 @@ export const SwipeBackHandler: React.FC = () => {
     pointerId: null,
   });
 
+  const activeTabRef = useRef(activeTab);
+  activeTabRef.current = activeTab;
   const canGoBackRef = useRef(canGoBack);
   canGoBackRef.current = canGoBack;
   const goBackRef = useRef(goBack);
   goBackRef.current = goBack;
+
+  // Always cancel any active swipe state when returning to Home
+  useEffect(() => {
+    if (activeTab === 'home') {
+      gestureRef.current.active = false;
+      gestureRef.current.locked = false;
+      gestureRef.current.edge = null;
+      gestureRef.current.pointerId = null;
+      const surface = document.querySelector<HTMLElement>('[data-swipe-back-surface="true"]');
+      if (surface) {
+        surface.style.transition = '';
+        surface.style.transform = '';
+      }
+      setUiState({ edge: null, progress: 0, ready: false });
+    }
+  }, [activeTab]);
 
   useEffect(() => {
     const applySurfaceShift = (px: number, animate: boolean) => {
@@ -92,7 +110,7 @@ export const SwipeBackHandler: React.FC = () => {
     };
 
     const onPointerDown = (e: PointerEvent) => {
-      if (!canGoBackRef.current) return;
+      if (activeTabRef.current === 'home' || !canGoBackRef.current) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       // Disable on wide desktop mice unless user is using touch/pen
       if (e.pointerType === 'mouse' && window.innerWidth >= 1024) return;
@@ -122,6 +140,10 @@ export const SwipeBackHandler: React.FC = () => {
     };
 
     const onPointerMove = (e: PointerEvent) => {
+      if (activeTabRef.current === 'home') {
+        resetGesture(false);
+        return;
+      }
       const g = gestureRef.current;
       if (!g.active || !g.edge || (g.pointerId !== null && e.pointerId !== g.pointerId)) return;
 
@@ -200,7 +222,7 @@ export const SwipeBackHandler: React.FC = () => {
     };
   }, [prefersReduced]);
 
-  if (!uiState.edge) return null;
+  if (activeTab === 'home' || !uiState.edge) return null;
 
   const isLeft = uiState.edge === 'left';
   const offset = 10 + uiState.progress * 30;
