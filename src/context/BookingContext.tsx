@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AppNotification,
   AppTab,
@@ -138,12 +138,15 @@ interface BookingContextValue {
   draftServices: ServiceItem[];
   toastMessage: string | null;
   cookieSettingsOpen: boolean;
+  canGoBack: boolean;
 
   setLanguage: (lang: Language) => void;
   toggleLanguage: () => void;
   toggleTheme: () => void;
   setBranch: (branchId: string) => void;
   navigateTo: (tab: Exclude<AppTab, 'not-found'>) => void;
+  goBack: () => boolean;
+  registerBackHandler: (id: string, handler: () => boolean) => () => void;
   setCookieSettingsOpen: (open: boolean) => void;
   updateDraft: (patch: Partial<BookingDraft>) => void;
   toggleDraftService: (serviceId: string) => void;
@@ -188,6 +191,14 @@ export const BookingProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [lastConfirmedBooking, setLastConfirmedBooking] = useState<Booking | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [cookieSettingsOpen, setCookieSettingsOpen] = useState(false);
+
+  // Unified LIFO back-navigation stack (Lightbox -> Modals/Sheets -> Booking steps -> Prev tab -> Home)
+  const historyStackRef = useRef<Exclude<AppTab, 'not-found'>[]>([]);
+  const backHandlersRef = useRef<Array<{ id: string; handler: () => boolean }>>([]);
+  const [handlerCount, setHandlerCount] = useState(0);
+  const activeTabRef = useRef<AppTab>(activeTab);
+  activeTabRef.current = activeTab;
+  const canGoBack = activeTab !== 'home' || handlerCount > 0;
 
   const dir: 'rtl' | 'ltr' = language === 'ar' ? 'rtl' : 'ltr';
 
@@ -321,6 +332,17 @@ export const BookingProvider: React.FC<{ children: React.ReactNode }> = ({ child
   }, []);
 
   const navigateTo = useCallback((tab: Exclude<AppTab, 'not-found'>) => {
+    const prevTab = activeTabRef.current;
+    if (tab === 'home') {
+      historyStackRef.current = [];
+    } else if (prevTab !== tab && prevTab !== 'not-found') {
+      const stack = historyStackRef.current;
+      if (stack[stack.length - 1] !== prevTab) {
+        stack.push(prevTab);
+        if (stack.length > 20) stack.shift();
+      }
+    }
+
     const targetPath = withBasePath(TAB_PATHS[tab]);
     if (window.location.pathname !== targetPath) {
       window.history.pushState({}, '', targetPath);
@@ -331,6 +353,54 @@ export const BookingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
     trackPageView(targetPath);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const registerBackHandler = useCallback((id: string, handler: () => boolean) => {
+    backHandlersRef.current = [
+      ...backHandlersRef.current.filter((entry) => entry.id !== id),
+      { id, handler },
+    ];
+    setHandlerCount(backHandlersRef.current.length);
+    return () => {
+      backHandlersRef.current = backHandlersRef.current.filter((entry) => entry.id !== id);
+      setHandlerCount(backHandlersRef.current.length);
+    };
+  }, []);
+
+  const goBack = useCallback((): boolean => {
+    // 1. Give topmost registered modal / lightbox / bottom sheet / stepper first crack
+    const handlers = backHandlersRef.current;
+    for (let i = handlers.length - 1; i >= 0; i--) {
+      if (handlers[i].handler()) {
+        return true;
+      }
+    }
+
+    // 2. Otherwise pop previous tab from history stack (or return home)
+    const current = activeTabRef.current;
+    if (current === 'home') return false;
+
+    const stack = historyStackRef.current;
+    let nextTab: Exclude<AppTab, 'not-found'> = 'home';
+    while (stack.length > 0) {
+      const popped = stack.pop()!;
+      if (popped !== current) {
+        nextTab = popped;
+        break;
+      }
+    }
+
+    const targetPath = withBasePath(TAB_PATHS[nextTab]);
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState({}, '', targetPath);
+    }
+    setActiveTab(nextTab);
+    if (nextTab !== 'book') {
+      setLastConfirmedBooking(null);
+    }
+    trackPageView(targetPath);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return true;
   }, []);
 
   const updateDraft = useCallback((patch: Partial<BookingDraft>) => {
@@ -767,11 +837,14 @@ export const BookingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     draftServices,
     toastMessage,
     cookieSettingsOpen,
+    canGoBack,
     setLanguage,
     toggleLanguage,
     toggleTheme,
     setBranch,
     navigateTo,
+    goBack,
+    registerBackHandler,
     setCookieSettingsOpen,
     updateDraft,
     toggleDraftService,

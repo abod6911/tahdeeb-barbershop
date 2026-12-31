@@ -7,6 +7,7 @@ import { Navbar } from './components/Navbar';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { Footer } from './components/Footer';
 import { CookieConsentBanner } from './components/CookieConsentBanner';
+import { SwipeBackHandler } from './components/SwipeBackHandler';
 import {
   CinematicLogoIntro,
   shouldPlayIntro,
@@ -97,8 +98,9 @@ const AppShell: React.FC = () => {
       {introActive && <CinematicLogoIntro onComplete={handleIntroComplete} />}
 
       <Navbar hideBrandMark={introActive} />
+      <SwipeBackHandler />
 
-      <main className="w-full flex-1">
+      <main data-swipe-back-surface="true" className="w-full flex-1 will-change-transform">
         <motion.div
           key={activeTab}
           initial={{ opacity: 0, y: 6 }}

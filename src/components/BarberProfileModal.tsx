@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AnimatePresence,
   animate,
@@ -7,13 +7,13 @@ import {
   useDragControls,
   useMotionValue,
 } from 'framer-motion';
-import { Award, Calendar, Clock, Globe, Scissors, Star, X } from 'lucide-react';
+import { Award, Calendar, Clock, Expand, Globe, Scissors, Star, X } from 'lucide-react';
 import { Barber } from '../types/booking';
 import { DAY_NAMES_FULL, UI_TEXT } from '../data/translations';
 import { formatTimeDisplay, getNextAvailableSlot } from '../utils/slotEngine';
 import { useBooking } from '../context/BookingContext';
 import { LuxuryImage } from './LuxuryImage';
-import { resolveAssetUrl } from '../utils/assetUrl';
+import { LuxuryImageViewer, ViewerImageItem } from './LuxuryImageViewer';
 
 interface BarberProfileModalProps {
   barber: Barber | null;
@@ -21,10 +21,38 @@ interface BarberProfileModalProps {
 }
 
 export const BarberProfileModal: React.FC<BarberProfileModalProps> = ({ barber, onClose }) => {
-  const { language, bookings, manualBlocks, startBookingWithBarber } = useBooking();
-  const [lightboxImg, setLightboxImg] = useState<string | null>(null);
+  const { language, bookings, manualBlocks, startBookingWithBarber, registerBackHandler } =
+    useBooking();
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const y = useMotionValue(0);
   const dragControls = useDragControls();
+
+  // Register back handler while modal is open
+  useEffect(() => {
+    if (!barber) return;
+    return registerBackHandler('barber-profile-modal', () => {
+      onClose();
+      return true;
+    });
+  }, [barber, onClose, registerBackHandler]);
+
+  const viewerImages = useMemo<ViewerImageItem[]>(() => {
+    if (!barber) return [];
+    return [
+      {
+        src: barber.avatar,
+        alt: `${barber.name[language]} — ${barber.title[language]}`,
+        title: barber.name[language],
+        subtitle: barber.specialty[language],
+      },
+      ...barber.portfolio.map((img, i) => ({
+        src: img,
+        alt: `${barber.name[language]} — ${i + 1}`,
+        title: barber.name[language],
+        subtitle: `${UI_TEXT.barbers.portfolio[language]} #${i + 1}`,
+      })),
+    ];
+  }, [barber, language]);
 
   if (!barber) return null;
 
@@ -93,7 +121,10 @@ export const BarberProfileModal: React.FC<BarberProfileModalProps> = ({ barber, 
 
           {/* Independently Scrollable Body */}
           <div className="flex-1 overflow-y-auto overscroll-contain">
-            <div className="relative h-60 w-full sm:h-72">
+            <div
+              onClick={() => setViewerIndex(0)}
+              className="media-card-interactive group relative h-60 w-full cursor-zoom-in sm:h-72"
+            >
               <LuxuryImage
                 src={barber.avatar}
                 alt={barber.name[language]}
@@ -101,8 +132,15 @@ export const BarberProfileModal: React.FC<BarberProfileModalProps> = ({ barber, 
                 height={1066}
                 priority
                 containerClassName="h-full w-full"
-                className="object-cover object-top"
+                className="object-cover object-top transition-transform duration-700 group-hover:scale-[1.03]"
               />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-4 start-4 z-10 inline-flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 text-[10px] font-medium text-white/90 backdrop-blur-md"
+              >
+                <Expand className="h-3 w-3" strokeWidth={1.8} />
+                {language === 'ar' ? 'معاينة' : 'Expand'}
+              </span>
               <div className="absolute inset-0 bg-gradient-to-t from-[var(--bg-surface)] via-black/25 to-transparent" />
               <div className="absolute bottom-5 inset-x-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
                 <div>
@@ -171,13 +209,13 @@ export const BarberProfileModal: React.FC<BarberProfileModalProps> = ({ barber, 
                     <button
                       key={i}
                       type="button"
-                      onClick={() => setLightboxImg(img)}
+                      onClick={() => setViewerIndex(i + 1)}
                       aria-label={
                         language === 'ar'
                           ? `معاينة عمل ${i + 1} للحلاق ${barber.name.ar}`
                           : `Preview work ${i + 1} by ${barber.name.en}`
                       }
-                      className="group relative aspect-[3/4] overflow-hidden rounded-2xl"
+                      className="media-card-interactive group relative aspect-[3/4] overflow-hidden rounded-2xl"
                     >
                       <LuxuryImage
                         src={img}
@@ -187,6 +225,12 @@ export const BarberProfileModal: React.FC<BarberProfileModalProps> = ({ barber, 
                         containerClassName="h-full w-full"
                         className="transition-transform duration-500 group-hover:scale-105"
                       />
+                      <span
+                        aria-hidden="true"
+                        className="absolute bottom-2 end-2 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-black/55 text-white/90 opacity-0 backdrop-blur-md transition group-hover:opacity-100"
+                      >
+                        <Expand className="h-3.5 w-3.5" strokeWidth={1.8} />
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -281,30 +325,12 @@ export const BarberProfileModal: React.FC<BarberProfileModalProps> = ({ barber, 
           </div>
         </motion.div>
 
-        {lightboxImg && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.97 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.97 }}
-            transition={{ duration: 0.25, ease: [0.32, 0.72, 0, 1] }}
-            onClick={() => setLightboxImg(null)}
-            className="fixed inset-0 z-[95] flex items-center justify-center bg-black/92 p-4 backdrop-blur-md"
-          >
-            <button
-              type="button"
-              onClick={() => setLightboxImg(null)}
-              aria-label={language === 'ar' ? 'إغلاق المعاينة' : 'Close preview'}
-              className="absolute top-4 end-4 flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white"
-            >
-              <X className="h-5 w-5" strokeWidth={1.7} />
-            </button>
-            <img
-              src={resolveAssetUrl(lightboxImg)}
-              alt={`${barber.name[language]} haircut sample`}
-              className="max-h-[85vh] max-w-full rounded-3xl object-contain shadow-2xl"
-            />
-          </motion.div>
-        )}
+        <LuxuryImageViewer
+          images={viewerImages}
+          initialIndex={viewerIndex ?? 0}
+          open={viewerIndex !== null}
+          onClose={() => setViewerIndex(null)}
+        />
       </div>
     </AnimatePresence>
   );

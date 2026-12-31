@@ -519,23 +519,74 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* Main Content — Generous Breathing Room & Whitespace */}
-      <div className="mx-auto max-w-7xl space-y-24 px-5 pt-20 sm:px-6 lg:space-y-32 lg:px-8 lg:pt-24">
-        {/* Personalized Welcome (no redundant branch eyebrow) */}
-        <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+      {/* Main Content — Streamlined Rhythm & Generous Whitespace */}
+      <div className="mx-auto max-w-7xl space-y-20 px-5 pt-16 sm:px-6 lg:space-y-28 lg:px-8 lg:pt-20">
+        {/* Cohesive Welcome + Quick Actions Block */}
+        <section className="flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <h2 className="font-display text-3xl font-bold text-[var(--text-primary)] sm:text-4xl">
-              {userProfile.name
-                ? `${UI_TEXT.home.greeting[language]} ${userProfile.name.split(' ')[0]}`
-                : UI_TEXT.home.greetingGuest[language]}
-            </h2>
-            <p className="mt-2.5 max-w-xl text-sm text-[var(--text-secondary)] sm:text-base">
+            <div className="flex flex-wrap items-center gap-3">
+              <h2 className="font-display text-3xl font-bold text-[var(--text-primary)] sm:text-4xl">
+                {userProfile.name
+                  ? `${UI_TEXT.home.greeting[language]} ${userProfile.name.split(' ')[0]}`
+                  : UI_TEXT.home.greetingGuest[language]}
+              </h2>
+              <span className="rounded-full bg-[var(--bg-surface)] px-3.5 py-1 text-[11px] font-medium text-[#E5C98B] ring-1 ring-[#C5A059]/25">
+                {userProfile.memberTier[language]}
+              </span>
+            </div>
+            <p className="mt-2 max-w-lg text-sm text-[var(--text-secondary)] sm:text-base">
               {UI_TEXT.home.greetingSub[language]}
             </p>
           </div>
-          <span className="w-fit rounded-full bg-[var(--bg-surface)] px-4 py-1.5 text-xs font-medium text-[var(--text-secondary)]">
-            {userProfile.memberTier[language]}
-          </span>
+
+          <div className="grid grid-cols-4 gap-3 sm:gap-6 lg:shrink-0">
+            {[
+              {
+                label: UI_TEXT.home.qaQuickBook[language],
+                icon: Scissors,
+                action: () => navigateTo('book'),
+                accent: true,
+              },
+              {
+                label: UI_TEXT.home.qaFindBarber[language],
+                icon: Users,
+                action: () => navigateTo('barbers'),
+              },
+              {
+                label: UI_TEXT.home.qaExploreStyles[language],
+                icon: Compass,
+                action: () => navigateTo('explore'),
+              },
+              {
+                label: UI_TEXT.home.qaMyBookings[language],
+                icon: CalendarCheck,
+                action: () => navigateTo('bookings'),
+              },
+            ].map((item, idx) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={item.action}
+                  className="group flex flex-col items-center gap-2.5 text-center"
+                >
+                  <span
+                    className={`flex h-14 w-14 items-center justify-center rounded-full transition-transform duration-300 group-hover:-translate-y-1 sm:h-16 sm:w-16 ${
+                      item.accent
+                        ? 'cta-primary'
+                        : 'btn-glass text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <Icon className="h-5 w-5 sm:h-6 sm:w-6" strokeWidth={1.6} />
+                  </span>
+                  <span className="whitespace-nowrap text-[11px] font-medium text-[var(--text-secondary)] transition group-hover:text-[var(--text-primary)] sm:text-xs">
+                    {item.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </section>
 
         {/* Featured Spotlight Banner (no redundant eyebrow pill, atmospheric gradient + grain) */}
@@ -589,61 +640,6 @@ export const HomePage: React.FC = () => {
           </div>
         </section>
 
-        {/* 4 Circular Quick Actions */}
-        <section>
-          <h3 className="mb-7 font-display text-sm font-semibold text-[var(--text-muted)]">
-            {UI_TEXT.home.quickActionsTitle[language]}
-          </h3>
-          <div className="grid grid-cols-4 gap-4 sm:gap-8 lg:max-w-2xl">
-            {[
-              {
-                label: UI_TEXT.home.qaQuickBook[language],
-                icon: Scissors,
-                action: () => navigateTo('book'),
-                accent: true,
-              },
-              {
-                label: UI_TEXT.home.qaFindBarber[language],
-                icon: Users,
-                action: () => navigateTo('barbers'),
-              },
-              {
-                label: UI_TEXT.home.qaExploreStyles[language],
-                icon: Compass,
-                action: () => navigateTo('explore'),
-              },
-              {
-                label: UI_TEXT.home.qaMyBookings[language],
-                icon: CalendarCheck,
-                action: () => navigateTo('bookings'),
-              },
-            ].map((item, idx) => {
-              const Icon = item.icon;
-              return (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={item.action}
-                  className="group flex flex-col items-center gap-3.5 text-center"
-                >
-                  <span
-                    className={`flex h-16 w-16 items-center justify-center rounded-full transition-transform duration-300 group-hover:-translate-y-1 sm:h-20 sm:w-20 ${
-                      item.accent
-                        ? 'cta-primary'
-                        : 'surface-card text-[var(--text-primary)] group-hover:bg-[var(--bg-elevated)]'
-                    }`}
-                  >
-                    <Icon className="h-6 w-6 sm:h-7 sm:w-7" strokeWidth={1.6} />
-                  </span>
-                  <span className="text-xs font-medium text-[var(--text-secondary)] transition group-hover:text-[var(--text-primary)] sm:text-sm">
-                    {item.label}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-
         {/* Trending Hairstyles Carousel (Rubber-band overscroll resistance) */}
         <section>
           <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
@@ -694,11 +690,12 @@ export const HomePage: React.FC = () => {
             </div>
           </div>
 
+          <div data-swipe-ignore="true">
           <RubberBandCarousel scrollRef={carouselRef}>
             {trendingStyles.map((style) => (
               <div
                 key={style.id}
-                className="group relative w-[270px] shrink-0 snap-start overflow-hidden rounded-3xl bg-[var(--bg-surface)] sm:w-[292px]"
+                className="media-card-interactive group relative w-[270px] shrink-0 snap-start overflow-hidden rounded-3xl bg-[var(--bg-surface)] sm:w-[292px]"
               >
                 <div
                   onClick={() => setSelectedStyle(style)}
@@ -754,6 +751,7 @@ export const HomePage: React.FC = () => {
               </div>
             ))}
           </RubberBandCarousel>
+          </div>
         </section>
 
         {/* Top Barbers Preview Row */}
@@ -788,7 +786,7 @@ export const HomePage: React.FC = () => {
                   {/* Unobstructed Portrait */}
                   <div
                     onClick={() => setSelectedBarberId(barber.id)}
-                    className="relative aspect-[4/3.6] w-full cursor-pointer overflow-hidden"
+                    className="media-card-interactive relative aspect-[4/3.6] w-full cursor-pointer overflow-hidden"
                   >
                     <LuxuryImage
                       src={barber.avatar}

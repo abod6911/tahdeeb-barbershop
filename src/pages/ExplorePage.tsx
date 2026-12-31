@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, animate, motion, PanInfo, useDragControls, useMotionValue } from 'framer-motion';
 import {
   Check,
   Clock,
@@ -41,7 +41,11 @@ export const ExplorePage: React.FC = () => {
     startBookingWithStyle,
     navigateTo,
     updateDraft,
+    registerBackHandler,
   } = useBooking();
+
+  const filterSheetY = useMotionValue(0);
+  const filterSheetDrag = useDragControls();
 
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<ServiceCategory>('all');
@@ -65,16 +69,38 @@ export const ExplorePage: React.FC = () => {
     return () => document.removeEventListener('mousedown', onDown);
   }, []);
 
-  // Lock body scroll on mobile when filter sheet is open
+  // Lock body scroll on mobile when filter sheet is open + register back handler
   useEffect(() => {
-    if (window.innerWidth < 640 && filterOpen) {
-      const prev = document.body.style.overflow;
+    if (!filterOpen) return;
+    const unregister = registerBackHandler('explore-filter-sheet', () => {
+      setFilterOpen(false);
+      return true;
+    });
+    let prevOverflow = '';
+    if (window.innerWidth < 640) {
+      prevOverflow = document.body.style.overflow;
       document.body.style.overflow = 'hidden';
-      return () => {
-        document.body.style.overflow = prev;
-      };
     }
-  }, [filterOpen]);
+    return () => {
+      unregister();
+      if (window.innerWidth < 640) {
+        document.body.style.overflow = prevOverflow;
+      }
+    };
+  }, [filterOpen, registerBackHandler]);
+
+  const handleFilterDragEnd = (_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
+    const velocity = filterSheetY.getVelocity();
+    if (info.offset.y > 100 || velocity > 440) {
+      animate(filterSheetY, 500, { type: 'spring', duration: 0.38, bounce: 0, velocity });
+      window.setTimeout(() => {
+        filterSheetY.set(0);
+        setFilterOpen(false);
+      }, 150);
+    } else {
+      animate(filterSheetY, 0, { type: 'spring', stiffness: 360, damping: 32, velocity });
+    }
+  };
 
   const matchesDuration = (minutes: number): boolean => {
     if (durationFilter === 'short') return minutes <= 30;
@@ -288,7 +314,7 @@ export const ExplorePage: React.FC = () => {
       </div>
 
       {/* Category Filter Pills with subtle edge scroll fade */}
-      <div className="relative mb-10">
+      <div data-swipe-ignore="true" className="relative mb-10">
         <div className="no-scrollbar flex gap-2.5 overflow-x-auto pb-1">
           {CATEGORIES.map((cat) => {
             const active = category === cat;
@@ -346,7 +372,7 @@ export const ExplorePage: React.FC = () => {
                   <div
                     key={style.id}
                     onClick={() => setModalStyle(style)}
-                    className="surface-card group cursor-pointer overflow-hidden rounded-3xl"
+                    className="media-card-interactive surface-card group cursor-pointer overflow-hidden rounded-3xl"
                   >
                     <div className="relative aspect-[3/4] w-full">
                       <LuxuryImage
@@ -424,7 +450,7 @@ export const ExplorePage: React.FC = () => {
                     <div
                       key={service.id}
                       onClick={() => setModalService(service)}
-                      className={`group flex cursor-pointer gap-4 rounded-3xl p-4 sm:p-5 transition ${
+                      className={`media-card-interactive group flex cursor-pointer gap-4 rounded-3xl p-4 sm:p-5 transition ${
                         selected
                           ? 'bg-[var(--accent-soft)] ring-1 ring-[#A92616]'
                           : 'surface-card hover:bg-[var(--bg-elevated)]'
@@ -530,13 +556,23 @@ export const ExplorePage: React.FC = () => {
               className="absolute inset-0 bg-black/65 backdrop-blur-sm"
             />
             <motion.div
+              style={{ y: filterSheetY }}
               initial={{ y: '100%' }}
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
               transition={{ duration: 0.3, ease: [0.32, 0.72, 0, 1] }}
+              drag="y"
+              dragControls={filterSheetDrag}
+              dragListener={false}
+              dragConstraints={{ top: 0, bottom: 280 }}
+              dragElastic={{ top: 0.04, bottom: 0.45 }}
+              onDragEnd={handleFilterDragEnd}
               className="relative z-10 w-full rounded-t-3xl bg-[var(--bg-surface)] pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl"
             >
-              <div className="flex justify-center pt-3 pb-1">
+              <div
+                onPointerDown={(e) => filterSheetDrag.start(e)}
+                className="flex cursor-grab touch-none justify-center pt-3 pb-2"
+              >
                 <span className="h-1 w-10 rounded-full bg-[var(--text-muted)]/45" />
               </div>
               <div

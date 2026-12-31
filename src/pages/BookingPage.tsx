@@ -90,6 +90,8 @@ export const BookingPage: React.FC = () => {
     cancelReschedule,
     clearLastConfirmed,
     navigateTo,
+    goBack,
+    registerBackHandler,
   } = useBooking();
 
   const [serviceCat, setServiceCat] = useState<ServiceCategory>('all');
@@ -122,6 +124,31 @@ export const BookingPage: React.FC = () => {
     prevStepRef.current = nextStep;
     updateDraft({ step: nextStep });
     scrollToTopClean();
+  };
+
+  // Register booking wizard back handler so edge-swipe steps cleanly 4 -> 3 -> 2 -> 1
+  useEffect(() => {
+    return registerBackHandler('booking-wizard', () => {
+      if (lastConfirmedBooking) {
+        clearLastConfirmed();
+        return true;
+      }
+      if (bookingDraft.step > 1) {
+        goToStep((bookingDraft.step - 1) as 1 | 2 | 3);
+        return true;
+      }
+      return false;
+    });
+  }, [registerBackHandler, lastConfirmedBooking, bookingDraft.step, clearLastConfirmed]);
+
+  const getNextStepCtaLabel = (step: 1 | 2 | 3): string => {
+    if (step === 1) {
+      return language === 'ar' ? 'التالي: اختر الحلاق' : 'Next: Choose Barber';
+    }
+    if (step === 2) {
+      return language === 'ar' ? 'التالي: التاريخ والوقت' : 'Next: Date & Time';
+    }
+    return language === 'ar' ? 'التالي: بيانات الحجز' : 'Next: Your Details';
   };
 
   const effectiveDuration = draftTotalDuration > 0 ? draftTotalDuration : 30;
@@ -620,21 +647,15 @@ export const BookingPage: React.FC = () => {
       <div className="mb-4 flex items-center justify-between lg:hidden">
         <button
           type="button"
-          onClick={() => {
-            if (bookingDraft.step > 1) {
-              goToStep((bookingDraft.step - 1) as 1 | 2 | 3 | 4);
-            } else {
-              navigateTo('home');
-            }
-          }}
-          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--bg-surface)] px-3.5 text-xs font-semibold text-[var(--text-primary)]"
+          onClick={() => goBack()}
+          className="btn-glass inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold"
         >
           <BackIcon className="h-4 w-4" strokeWidth={1.7} />
           {bookingDraft.step > 1
             ? UI_TEXT.booking.back[language]
             : UI_TEXT.nav.home[language]}
         </button>
-        <span className="text-xs font-semibold text-[var(--text-muted)]">
+        <span className="text-xs font-semibold tabular-nums text-[var(--text-muted)]">
           {bookingDraft.step} / 4
         </span>
       </div>
@@ -748,7 +769,7 @@ export const BookingPage: React.FC = () => {
                   </p>
                 </div>
 
-                <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+                <div data-swipe-ignore="true" className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
                   {STEP_CATS.map((cat) => (
                     <button
                       key={cat}
@@ -875,7 +896,7 @@ export const BookingPage: React.FC = () => {
                     onClick={() => goToStep(2)}
                     className="cta-primary inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full px-8 text-sm font-bold disabled:opacity-40 sm:w-auto"
                   >
-                    {UI_TEXT.booking.next[language]}
+                    {getNextStepCtaLabel(1)}
                     <NextIcon className="h-4 w-4" strokeWidth={1.7} />
                   </button>
                 </div>
@@ -1034,7 +1055,7 @@ export const BookingPage: React.FC = () => {
                     onClick={() => goToStep(3)}
                     className="cta-primary inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-full px-8 text-sm font-bold sm:flex-initial"
                   >
-                    {UI_TEXT.booking.next[language]}
+                    {getNextStepCtaLabel(2)}
                     <NextIcon className="h-4 w-4" strokeWidth={1.7} />
                   </button>
                 </div>
@@ -1053,16 +1074,36 @@ export const BookingPage: React.FC = () => {
                 transition={{ duration: 0.32, ease: [0.77, 0, 0.175, 1] }}
                 className="surface-card space-y-6 rounded-3xl p-5 sm:p-8"
               >
-                <div>
-                  <h2 className="font-display text-xl font-bold text-[var(--text-primary)] sm:text-2xl">
-                    {UI_TEXT.booking.step3Title[language]}
-                  </h2>
-                  <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
-                    {UI_TEXT.booking.step3Desc[language]}
-                  </p>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h2 className="font-display text-xl font-bold text-[var(--text-primary)] sm:text-2xl">
+                      {UI_TEXT.booking.step3Title[language]}
+                    </h2>
+                    <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
+                      {UI_TEXT.booking.step3Desc[language]}
+                    </p>
+                  </div>
+
+                  {(() => {
+                    const earliest = liveSlots.find((s) => s.status === 'available');
+                    if (!earliest) return null;
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => updateDraft({ startTime: earliest.time })}
+                        className="btn-brass inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full px-4 text-xs font-bold"
+                      >
+                        <Sparkles className="h-3.5 w-3.5" strokeWidth={1.7} />
+                        {language === 'ar' ? 'أقرب وقت متاح:' : 'Earliest:'}{' '}
+                        <span className="tabular-nums">
+                          {formatTimeDisplay(earliest.time, language)}
+                        </span>
+                      </button>
+                    );
+                  })()}
                 </div>
 
-                <div className="no-scrollbar flex gap-2.5 overflow-x-auto pb-2">
+                <div data-swipe-ignore="true" className="no-scrollbar flex gap-2.5 overflow-x-auto pb-2">
                   {calendarDays.map((d) => {
                     const selected = bookingDraft.date === d.date;
                     const { level } = getDateAvailabilityLevel(
@@ -1301,7 +1342,7 @@ export const BookingPage: React.FC = () => {
                     onClick={() => goToStep(4)}
                     className="cta-primary inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-full px-8 text-sm font-bold disabled:opacity-40 sm:flex-initial"
                   >
-                    {UI_TEXT.booking.next[language]}
+                    {getNextStepCtaLabel(3)}
                     <NextIcon className="h-4 w-4" strokeWidth={1.7} />
                   </button>
                 </div>
@@ -1607,15 +1648,9 @@ export const BookingPage: React.FC = () => {
                   type="button"
                   disabled={!canProceedFromStep(bookingDraft.step)}
                   onClick={() => goToStep((bookingDraft.step + 1) as 1 | 2 | 3 | 4)}
-                  className="cta-primary inline-flex min-h-[48px] shrink-0 items-center justify-center gap-2 rounded-full px-6 text-sm font-bold disabled:opacity-40"
+                  className="cta-primary inline-flex min-h-[48px] shrink-0 items-center justify-center gap-2 rounded-full px-5 text-xs font-bold disabled:opacity-40 sm:px-6 sm:text-sm"
                 >
-                  <span>
-                    {bookingDraft.step === 2
-                      ? language === 'ar'
-                        ? 'اختر الوقت'
-                        : 'Choose Time'
-                      : UI_TEXT.booking.next[language]}
-                  </span>
+                  <span>{getNextStepCtaLabel(bookingDraft.step as 1 | 2 | 3)}</span>
                   <NextIcon className="h-4 w-4" strokeWidth={1.8} />
                 </button>
               ) : (

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AnimatePresence,
   animate,
@@ -7,11 +7,12 @@ import {
   useDragControls,
   useMotionValue,
 } from 'framer-motion';
-import { Check, Clock, Scissors, Sparkles, X } from 'lucide-react';
+import { Check, Clock, Expand, Scissors, Sparkles, X } from 'lucide-react';
 import { ServiceItem, StyleItem } from '../types/booking';
 import { CATEGORY_LABELS, UI_TEXT } from '../data/translations';
 import { useBooking } from '../context/BookingContext';
 import { LuxuryImage } from './LuxuryImage';
+import { LuxuryImageViewer } from './LuxuryImageViewer';
 
 interface DetailModalProps {
   styleItem?: StyleItem | null;
@@ -30,8 +31,10 @@ export const DetailModal: React.FC<DetailModalProps> = ({
     toggleDraftService,
     startBookingWithStyle,
     startBookingWithService,
+    registerBackHandler,
   } = useBooking();
 
+  const [viewerOpen, setViewerOpen] = useState(false);
   const y = useMotionValue(0);
   const dragControls = useDragControls();
   const isOpen = Boolean(styleItem || serviceItem);
@@ -39,6 +42,14 @@ export const DetailModal: React.FC<DetailModalProps> = ({
   const isServiceSelected = serviceItem
     ? bookingDraft.serviceIds.includes(serviceItem.id)
     : false;
+
+  useEffect(() => {
+    if (!isOpen) return;
+    return registerBackHandler('detail-modal', () => {
+      onClose();
+      return true;
+    });
+  }, [isOpen, onClose, registerBackHandler]);
 
   const handleDragEnd = (_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
     const velocity = y.getVelocity();
@@ -104,7 +115,10 @@ export const DetailModal: React.FC<DetailModalProps> = ({
 
             {/* Scrollable Body */}
             <div className="flex-1 overflow-y-auto overscroll-contain">
-              <div className="relative h-60 w-full sm:h-72">
+              <div
+                onClick={() => setViewerOpen(true)}
+                className="media-card-interactive group relative h-60 w-full cursor-zoom-in sm:h-72"
+              >
                 <LuxuryImage
                   src={activeItem.image}
                   alt={activeItem.name[language]}
@@ -112,8 +126,15 @@ export const DetailModal: React.FC<DetailModalProps> = ({
                   height={1066}
                   priority
                   containerClassName="h-full w-full"
-                  className="object-cover object-top"
+                  className="object-cover object-top transition-transform duration-700 group-hover:scale-[1.03]"
                 />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-4 start-4 z-10 inline-flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 text-[10px] font-medium text-white/90 backdrop-blur-md"
+                >
+                  <Expand className="h-3 w-3" strokeWidth={1.8} />
+                  {language === 'ar' ? 'تكبير' : 'Expand'}
+                </span>
                 <div className="absolute inset-0 bg-gradient-to-t from-[var(--bg-surface)] via-black/20 to-transparent" />
                 <div className="absolute bottom-4 inset-x-6">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-black/60 px-3 py-1 text-[11px] font-medium text-white backdrop-blur-md">
@@ -222,6 +243,18 @@ export const DetailModal: React.FC<DetailModalProps> = ({
               </button>
             </div>
           </motion.div>
+          <LuxuryImageViewer
+            images={[
+              {
+                src: activeItem.image,
+                alt: activeItem.name[language],
+                title: activeItem.name[language],
+                subtitle: activeItem.shortDesc[language],
+              },
+            ]}
+            open={viewerOpen}
+            onClose={() => setViewerOpen(false)}
+          />
         </div>
       )}
     </AnimatePresence>

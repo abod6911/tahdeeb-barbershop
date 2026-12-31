@@ -1,13 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, animate, motion, PanInfo, useDragControls, useMotionValue } from 'framer-motion';
 import {
   Bell,
   CalendarCheck,
   Check,
+  ChevronLeft,
+  ChevronRight,
   FileText,
   Globe,
   Moon,
   RotateCcw,
+  Scissors,
   ShieldCheck,
   Sun,
   User,
@@ -28,16 +31,18 @@ const DESKTOP_NAV: {
   { id: 'home', labelKey: 'home' },
   { id: 'barbers', labelKey: 'barbers' },
   { id: 'explore', labelKey: 'explore' },
-  { id: 'book', labelKey: 'book' },
   { id: 'bookings', labelKey: 'bookings' },
-  { id: 'admin', labelKey: 'admin' },
 ];
 
 export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = false }) => {
   const {
     language,
+    dir,
     theme,
     activeTab,
+    canGoBack,
+    goBack,
+    registerBackHandler,
     navigateTo,
     toggleLanguage,
     toggleTheme,
@@ -60,6 +65,45 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
 
   const notifRef = useRef<HTMLDivElement>(null);
   const accountRef = useRef<HTMLDivElement>(null);
+
+  const notifY = useMotionValue(0);
+  const notifDrag = useDragControls();
+  const accountY = useMotionValue(0);
+  const accountDrag = useDragControls();
+
+  // Register back handlers for open sheets/popovers
+  useEffect(() => {
+    if (!notifOpen) return;
+    return registerBackHandler('navbar-notif-sheet', () => {
+      setNotifOpen(false);
+      return true;
+    });
+  }, [notifOpen, registerBackHandler]);
+
+  useEffect(() => {
+    if (!accountOpen) return;
+    return registerBackHandler('navbar-account-sheet', () => {
+      setAccountOpen(false);
+      return true;
+    });
+  }, [accountOpen, registerBackHandler]);
+
+  const handleSheetDragEnd = (
+    mv: typeof notifY,
+    close: () => void,
+    info: PanInfo
+  ) => {
+    const velocity = mv.getVelocity();
+    if (info.offset.y > 110 || velocity > 460) {
+      animate(mv, 560, { type: 'spring', duration: 0.4, bounce: 0, velocity });
+      window.setTimeout(() => {
+        mv.set(0);
+        close();
+      }, 150);
+    } else {
+      animate(mv, 0, { type: 'spring', stiffness: 360, damping: 32, velocity });
+    }
+  };
 
   useEffect(() => {
     setEditName(userProfile.name);
@@ -333,7 +377,7 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
         </form>
 
         <div
-          className="space-y-1 pt-3"
+          className="space-y-1.5 pt-3"
           style={{ borderTop: '1px solid var(--divider)' }}
         >
           <button
@@ -342,9 +386,11 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
               setAccountOpen(false);
               navigateTo('bookings');
             }}
-            className="flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3 text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] sm:min-h-[40px] sm:text-xs"
+            className="flex min-h-[46px] w-full items-center gap-3 rounded-2xl px-2.5 text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] sm:min-h-[42px] sm:text-xs"
           >
-            <CalendarCheck className="h-4 w-4" strokeWidth={1.6} />
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-subtle)] text-[var(--text-primary)]">
+              <CalendarCheck className="h-4 w-4" strokeWidth={1.6} />
+            </span>
             {UI_TEXT.nav.bookings[language]}
           </button>
           <button
@@ -353,9 +399,11 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
               setAccountOpen(false);
               navigateTo('admin');
             }}
-            className="flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3 text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] sm:min-h-[40px] sm:text-xs"
+            className="flex min-h-[46px] w-full items-center gap-3 rounded-2xl px-2.5 text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] sm:min-h-[42px] sm:text-xs"
           >
-            <ShieldCheck className="h-4 w-4" strokeWidth={1.6} />
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-subtle)] text-[#E5C98B]">
+              <ShieldCheck className="h-4 w-4" strokeWidth={1.6} />
+            </span>
             {UI_TEXT.header.openAdmin[language]}
           </button>
           <button
@@ -364,9 +412,11 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
               setAccountOpen(false);
               navigateTo('privacy');
             }}
-            className="flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3 text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] sm:hidden"
+            className="flex min-h-[46px] w-full items-center gap-3 rounded-2xl px-2.5 text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] sm:hidden"
           >
-            <FileText className="h-4 w-4" strokeWidth={1.6} />
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-subtle)] text-[var(--text-secondary)]">
+              <FileText className="h-4 w-4" strokeWidth={1.6} />
+            </span>
             {language === 'ar' ? 'سياسة الخصوصية' : 'Privacy Policy'}
           </button>
           <button
@@ -375,9 +425,11 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
               setAccountOpen(false);
               setResetConfirmOpen(true);
             }}
-            className="flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3 text-sm font-medium text-[var(--accent-text)] hover:bg-[var(--accent-soft)] sm:min-h-[40px] sm:text-xs"
+            className="flex min-h-[46px] w-full items-center gap-3 rounded-2xl px-2.5 text-sm font-medium text-[var(--accent-text)] hover:bg-[var(--accent-soft)] sm:min-h-[42px] sm:text-xs"
           >
-            <RotateCcw className="h-4 w-4" strokeWidth={1.6} />
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-text)]">
+              <RotateCcw className="h-4 w-4" strokeWidth={1.6} />
+            </span>
             {UI_TEXT.header.resetDemo[language]}
           </button>
         </div>
@@ -392,21 +444,36 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
         style={{ borderBottom: '1px solid var(--divider)' }}
       >
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6 lg:h-[74px] lg:px-8">
-          <BrandLogo
-            lang={language}
-            isHeaderTarget
-            hideMark={hideBrandMark}
-            onClick={() => navigateTo('home')}
-          />
+          <div className="flex items-center gap-2">
+            {canGoBack && activeTab !== 'home' && (
+              <button
+                type="button"
+                onClick={() => goBack()}
+                aria-label={language === 'ar' ? 'رجوع' : 'Go back'}
+                className="btn-glass flex h-10 w-10 items-center justify-center rounded-full lg:hidden"
+              >
+                {dir === 'rtl' ? (
+                  <ChevronRight className="h-5 w-5" strokeWidth={2} />
+                ) : (
+                  <ChevronLeft className="h-5 w-5" strokeWidth={2} />
+                )}
+              </button>
+            )}
+            <BrandLogo
+              lang={language}
+              isHeaderTarget
+              hideMark={hideBrandMark}
+              onClick={() => navigateTo('home')}
+            />
+          </div>
 
-          {/* Desktop Navigation */}
+          {/* Simplified Desktop Navigation (4 clean tabs + standalone Book CTA) */}
           <nav
             aria-label={language === 'ar' ? 'التنقل الرئيسي' : 'Primary navigation'}
-            className="hidden items-center gap-1 rounded-full bg-[var(--bg-surface)] p-1 lg:flex"
+            className="hidden items-center gap-1 rounded-full bg-[var(--bg-surface)] p-1 ring-1 ring-white/[0.05] lg:flex"
           >
             {DESKTOP_NAV.map((item) => {
               const isActive = activeTab === item.id;
-              const isBook = item.id === 'book';
               return (
                 <button
                   key={item.id}
@@ -414,7 +481,7 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
                   onClick={() => navigateTo(item.id)}
                   className={`relative flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium whitespace-nowrap transition-colors duration-200 ${
                     isActive
-                      ? 'text-white'
+                      ? 'text-[var(--text-primary)]'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
@@ -422,19 +489,10 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
                     <motion.span
                       layoutId="desktopNavPill"
                       transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                      className={`absolute inset-0 rounded-full ${
-                        isBook ? 'bg-[#A92616]' : 'bg-[var(--bg-elevated)]'
-                      }`}
+                      className="absolute inset-0 rounded-full bg-[var(--bg-elevated)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
                     />
                   )}
-                  <span
-                    className={`relative z-10 flex items-center gap-1.5 ${
-                      isActive && !isBook ? 'text-[var(--text-primary)]' : ''
-                    }`}
-                  >
-                    {item.id === 'admin' && (
-                      <ShieldCheck className="h-3.5 w-3.5 opacity-80" strokeWidth={1.6} />
-                    )}
+                  <span className="relative z-10 flex items-center gap-1.5">
                     <span>{UI_TEXT.nav[item.labelKey][language]}</span>
                     {item.id === 'bookings' && upcomingUserCount > 0 && (
                       <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#A92616] px-1 text-[10px] font-bold text-white">
@@ -447,8 +505,16 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
             })}
           </nav>
 
-          {/* Controls: 3 clean spacious buttons on mobile (< lg), full inline controls on desktop */}
+          {/* Controls: Standalone Primary Book CTA (desktop) + refined glass controls */}
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => navigateTo('book')}
+              className="cta-primary hidden items-center gap-2 rounded-full px-5 py-2 text-xs font-bold whitespace-nowrap lg:inline-flex"
+            >
+              <Scissors className="h-3.5 w-3.5" strokeWidth={1.8} />
+              {UI_TEXT.nav.book[language]}
+            </button>
             {/* Desktop-only Theme Toggle (mobile users access it in the Account/Menu sheet) */}
             <div className="hidden lg:inline-flex">
               <Tooltip
@@ -590,14 +656,26 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
               className="absolute inset-0 bg-black/65 backdrop-blur-sm"
             />
             <motion.div
+              style={{ y: notifY }}
               initial={{ y: '100%' }}
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
               transition={{ duration: 0.3, ease: [0.32, 0.72, 0, 1] }}
+              drag="y"
+              dragControls={notifDrag}
+              dragListener={false}
+              dragConstraints={{ top: 0, bottom: 320 }}
+              dragElastic={{ top: 0.04, bottom: 0.45 }}
+              onDragEnd={(_, info) =>
+                handleSheetDragEnd(notifY, () => setNotifOpen(false), info)
+              }
               className="relative z-10 flex max-h-[82vh] w-full flex-col rounded-t-3xl bg-[var(--bg-surface)] pb-[env(safe-area-inset-bottom)] shadow-2xl"
             >
-              <div className="flex justify-center pt-3 pb-1">
-                <span className="h-1 w-10 rounded-full bg-[var(--text-muted)]/40" />
+              <div
+                onPointerDown={(e) => notifDrag.start(e)}
+                className="flex cursor-grab touch-none justify-center pt-3 pb-2"
+              >
+                <span className="h-1 w-10 rounded-full bg-[var(--text-muted)]/45" />
               </div>
               {renderNotificationsContent()}
             </motion.div>
@@ -618,14 +696,26 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
               className="absolute inset-0 bg-black/65 backdrop-blur-sm"
             />
             <motion.div
+              style={{ y: accountY }}
               initial={{ y: '100%' }}
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
               transition={{ duration: 0.3, ease: [0.32, 0.72, 0, 1] }}
+              drag="y"
+              dragControls={accountDrag}
+              dragListener={false}
+              dragConstraints={{ top: 0, bottom: 320 }}
+              dragElastic={{ top: 0.04, bottom: 0.45 }}
+              onDragEnd={(_, info) =>
+                handleSheetDragEnd(accountY, () => setAccountOpen(false), info)
+              }
               className="relative z-10 flex max-h-[88vh] w-full flex-col rounded-t-3xl bg-[var(--bg-surface)] pb-[env(safe-area-inset-bottom)] shadow-2xl"
             >
-              <div className="flex justify-center pt-3 pb-1">
-                <span className="h-1 w-10 rounded-full bg-[var(--text-muted)]/40" />
+              <div
+                onPointerDown={(e) => accountDrag.start(e)}
+                className="flex cursor-grab touch-none justify-center pt-3 pb-2"
+              >
+                <span className="h-1 w-10 rounded-full bg-[var(--text-muted)]/45" />
               </div>
               {renderAccountContent()}
             </motion.div>

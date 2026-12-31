@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Award, Calendar, Clock, Globe, Scissors, Star } from 'lucide-react';
+import { Award, Calendar, Clock, Expand, Globe, Scissors, Star } from 'lucide-react';
 import { useBooking } from '../context/BookingContext';
 import { CATEGORY_LABELS, DAY_NAMES_SHORT, UI_TEXT } from '../data/translations';
 import { ServiceCategory } from '../types/booking';
@@ -11,6 +11,7 @@ import {
 } from '../utils/slotEngine';
 import { LuxuryImage } from '../components/LuxuryImage';
 import { BarberProfileModal } from '../components/BarberProfileModal';
+import { LuxuryImageViewer, ViewerImageItem } from '../components/LuxuryImageViewer';
 
 const SPECIALTY_FILTERS: ServiceCategory[] = ['all', 'skin-fade', 'beard', 'haircuts', 'vip'];
 
@@ -21,6 +22,10 @@ export const BarbersPage: React.FC = () => {
   const [specialty, setSpecialty] = useState<ServiceCategory>('all');
   const [branchFilter, setBranchFilter] = useState<string>('all');
   const [profileBarberId, setProfileBarberId] = useState<string | null>(null);
+  const [portfolioViewer, setPortfolioViewer] = useState<{
+    images: ViewerImageItem[];
+    index: number;
+  } | null>(null);
 
   const today = getTodayLocal();
 
@@ -78,7 +83,7 @@ export const BarbersPage: React.FC = () => {
         </div>
       </div>
 
-      <div className="no-scrollbar mb-12 flex gap-2.5 overflow-x-auto pb-1">
+      <div data-swipe-ignore="true" className="no-scrollbar mb-12 flex gap-2.5 overflow-x-auto pb-1">
         {SPECIALTY_FILTERS.map((cat) => {
           const active = specialty === cat;
           return (
@@ -112,7 +117,7 @@ export const BarbersPage: React.FC = () => {
               {/* Unobstructed Portrait */}
               <div
                 onClick={() => setProfileBarberId(barber.id)}
-                className="relative aspect-[4/3.4] w-full cursor-pointer overflow-hidden"
+                className="media-card-interactive relative aspect-[4/3.4] w-full cursor-pointer overflow-hidden"
               >
                 <LuxuryImage
                   src={barber.avatar}
@@ -226,8 +231,18 @@ export const BarbersPage: React.FC = () => {
                             ? `معاينة عمل ${i + 1} للحلاق ${barber.name.ar}`
                             : `Preview work ${i + 1} by ${barber.name.en}`
                         }
-                        onClick={() => setProfileBarberId(barber.id)}
-                        className="aspect-square overflow-hidden rounded-xl"
+                        onClick={() =>
+                          setPortfolioViewer({
+                            images: barber.portfolio.map((pImg, pIdx) => ({
+                              src: pImg,
+                              alt: `${barber.name[language]} — ${pIdx + 1}`,
+                              title: barber.name[language],
+                              subtitle: `${UI_TEXT.barbers.portfolio[language]} #${pIdx + 1}`,
+                            })),
+                            index: i,
+                          })
+                        }
+                        className="media-card-interactive group/thumb relative aspect-square overflow-hidden rounded-xl"
                       >
                         <LuxuryImage
                           src={img}
@@ -235,8 +250,14 @@ export const BarbersPage: React.FC = () => {
                           width={240}
                           height={240}
                           containerClassName="h-full w-full"
-                          className="object-cover transition-transform duration-500 hover:scale-110"
+                          className="object-cover transition-transform duration-500 group-hover/thumb:scale-110"
                         />
+                        <span
+                          aria-hidden="true"
+                          className="absolute bottom-1.5 end-1.5 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-white opacity-0 backdrop-blur-sm transition group-hover/thumb:opacity-100"
+                        >
+                          <Expand className="h-3 w-3" strokeWidth={1.8} />
+                        </span>
                       </button>
                     ))}
                   </div>
@@ -271,6 +292,13 @@ export const BarbersPage: React.FC = () => {
       <BarberProfileModal
         barber={activeProfileBarber}
         onClose={() => setProfileBarberId(null)}
+      />
+
+      <LuxuryImageViewer
+        images={portfolioViewer?.images ?? []}
+        initialIndex={portfolioViewer?.index ?? 0}
+        open={Boolean(portfolioViewer)}
+        onClose={() => setPortfolioViewer(null)}
       />
     </div>
   );
