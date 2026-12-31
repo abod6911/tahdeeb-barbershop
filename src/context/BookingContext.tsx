@@ -458,7 +458,9 @@ export const BookingProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setBookingDraft((prev) => ({
         ...prev,
         barberId,
-        step: prev.serviceIds.length > 0 ? 3 : 1,
+        step: 2,
+        serviceIds: [],
+        styleId: undefined,
         startTime: null,
         reschedulingBookingId: null,
       }));
@@ -471,16 +473,16 @@ export const BookingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     (booking: Booking) => {
       setLastConfirmedBooking(null);
       setBookingDraft({
-        step: 3,
-        serviceIds: [...booking.serviceIds],
-        styleId: booking.styleId,
+        step: 2,
+        serviceIds: [],
+        styleId: undefined,
         barberId: booking.barberId,
         date: getTodayLocal(),
         startTime: null,
         customerName: booking.customerName || userProfile.name,
         customerPhone: booking.customerPhone || userProfile.phone,
         notes: booking.notes || '',
-        paymentMethod: booking.paymentMethod,
+        paymentMethod: 'shop',
         reschedulingBookingId: null,
       });
       navigateTo('book');
@@ -494,16 +496,16 @@ export const BookingProvider: React.FC<{ children: React.ReactNode }> = ({ child
       if (!target) return;
       setLastConfirmedBooking(null);
       setBookingDraft({
-        step: 3,
-        serviceIds: [...target.serviceIds],
-        styleId: target.styleId,
+        step: 2,
+        serviceIds: [],
+        styleId: undefined,
         barberId: target.barberId,
         date: target.date,
         startTime: null,
         customerName: target.customerName,
         customerPhone: target.customerPhone,
         notes: target.notes || '',
-        paymentMethod: target.paymentMethod,
+        paymentMethod: 'shop',
         reschedulingBookingId: target.id,
       });
       navigateTo('book');
@@ -522,10 +524,6 @@ export const BookingProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const confirmBooking = useCallback(
     (honeypot?: string): ConfirmResult => {
-      if (bookingDraft.serviceIds.length === 0) {
-        return { ok: false, error: 'missing_services' };
-      }
-
       const check = validateBookingForm(
         {
           customerName: bookingDraft.customerName,
@@ -557,7 +555,10 @@ export const BookingProvider: React.FC<{ children: React.ReactNode }> = ({ child
         return { ok: false, error: 'invalid_name', fieldErrors: check.errors };
       }
 
-      const duration = draftTotalDuration || 30;
+      const existing = bookingDraft.reschedulingBookingId
+        ? bookings.find((b) => b.id === bookingDraft.reschedulingBookingId)
+        : undefined;
+      const duration = existing?.durationMinutes || 30;
       const excludeId = bookingDraft.reschedulingBookingId || null;
 
       let resolvedBarberId = bookingDraft.barberId;
@@ -607,16 +608,16 @@ export const BookingProvider: React.FC<{ children: React.ReactNode }> = ({ child
             updatedBooking = {
               ...b,
               barberId: resolvedBarberId,
-              serviceIds: [...bookingDraft.serviceIds],
-              styleId: bookingDraft.styleId,
+              serviceIds: [],
+              styleId: undefined,
               date: bookingDraft.date,
               startTime: bookingDraft.startTime!,
               durationMinutes: duration,
-              totalPrice: draftTotalPrice,
+              totalPrice: 0,
               customerName: bookingDraft.customerName.trim(),
               customerPhone: bookingDraft.customerPhone.trim(),
               notes: bookingDraft.notes.trim(),
-              paymentMethod: bookingDraft.paymentMethod,
+              paymentMethod: 'shop',
               status: 'upcoming',
             };
             return updatedBooking;
@@ -655,16 +656,16 @@ export const BookingProvider: React.FC<{ children: React.ReactNode }> = ({ child
         refCode: generateBookingRef(),
         branchId: selectedBranchId,
         barberId: resolvedBarberId,
-        serviceIds: [...bookingDraft.serviceIds],
-        styleId: bookingDraft.styleId,
+        serviceIds: [],
+        styleId: undefined,
         date: bookingDraft.date,
         startTime: bookingDraft.startTime!,
         durationMinutes: duration,
-        totalPrice: draftTotalPrice,
+        totalPrice: 0,
         customerName: bookingDraft.customerName.trim(),
         customerPhone: bookingDraft.customerPhone.trim(),
         notes: bookingDraft.notes.trim(),
-        paymentMethod: bookingDraft.paymentMethod,
+        paymentMethod: 'shop',
         status: 'upcoming',
         isSeedSystemBooking: false,
         createdAt: new Date().toISOString(),

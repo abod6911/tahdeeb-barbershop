@@ -153,6 +153,8 @@ export const stripBasePath = (pathname: string): string => {
 export const pathToTab = (pathname: string): AppTab => {
   const stripped = stripBasePath(pathname);
   const clean = stripped.replace(/\/+$/, '') || '/';
+  // Redirect legacy /explore links straight to appointment booking
+  if (clean === '/explore') return 'book';
   const match = (Object.entries(TAB_PATHS) as [Exclude<AppTab, 'not-found'>, string][]).find(
     ([, p]) => p === clean
   );

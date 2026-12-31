@@ -32,7 +32,6 @@ export const MyBookingsPage: React.FC = () => {
     language,
     userBookings,
     barbers,
-    services,
     branches,
     startReschedule,
     cancelBooking,
@@ -141,9 +140,6 @@ export const MyBookingsPage: React.FC = () => {
           {filtered.map((booking) => {
             const barber = barbers.find((b) => b.id === booking.barberId);
             const branch = branches.find((br) => br.id === booking.branchId) ?? branches[0];
-            const bookedServices = booking.serviceIds
-              .map((id) => services.find((s) => s.id === id))
-              .filter((s): s is NonNullable<typeof s> => Boolean(s));
             const endTime = minutesToTime(
               timeToMinutes(booking.startTime) + booking.durationMinutes
             );
@@ -201,15 +197,14 @@ export const MyBookingsPage: React.FC = () => {
                       </div>
 
                       <h3 className="font-display text-lg font-bold text-[var(--text-primary)]">
-                        {bookedServices.map((s) => s.name[language]).join(' + ')}
+                        {barber
+                          ? language === 'ar'
+                            ? `موعد مع ${barber.name.ar}`
+                            : `Appointment with ${barber.name.en}`
+                          : language === 'ar'
+                          ? 'موعد حلاقة'
+                          : 'Grooming Appointment'}
                       </h3>
-
-                      <p className="text-xs text-[var(--text-secondary)]">
-                        {UI_TEXT.booking.barberLabel[language]}:{' '}
-                        <span className="font-semibold text-[var(--text-primary)]">
-                          {barber?.name[language]}
-                        </span>
-                      </p>
 
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1 text-xs text-[var(--text-secondary)]">
                         <span className="inline-flex items-center gap-1">
@@ -229,14 +224,8 @@ export const MyBookingsPage: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="flex items-baseline justify-between gap-2 sm:flex-col sm:items-end">
-                    <span className="font-display text-2xl font-extrabold tabular-nums text-[var(--text-primary)]">
-                      {booking.totalPrice}{' '}
-                      <span className="text-xs font-medium text-[var(--text-muted)]">
-                        {UI_TEXT.currency[language]}
-                      </span>
-                    </span>
-                    <span className="text-xs text-[var(--text-muted)]">
+                  <div className="flex items-baseline justify-end gap-2 sm:flex-col sm:items-end">
+                    <span className="rounded-full bg-[var(--bg-subtle)] px-3 py-1 text-xs font-semibold text-[var(--text-secondary)]">
                       {booking.durationMinutes} {UI_TEXT.minUnit[language]}
                     </span>
                   </div>
@@ -282,7 +271,7 @@ export const MyBookingsPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() =>
-                            downloadICSFile(booking, barber, bookedServices, branch, language)
+                            downloadICSFile(booking, barber, [], branch, language)
                           }
                           className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                         >
@@ -294,7 +283,7 @@ export const MyBookingsPage: React.FC = () => {
                           href={buildWhatsAppShareUrl(
                             booking,
                             barber,
-                            bookedServices,
+                            [],
                             branch,
                             language
                           )}

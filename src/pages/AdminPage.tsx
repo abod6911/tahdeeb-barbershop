@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   Clock,
   Coffee,
-  DollarSign,
   Lock,
   RotateCcw,
   TrendingUp,
@@ -32,7 +31,6 @@ export const AdminPage: React.FC = () => {
   const {
     language,
     barbers,
-    services,
     bookings,
     manualBlocks,
     toggleAdminSlotBlock,
@@ -56,11 +54,6 @@ export const AdminPage: React.FC = () => {
   const dayBookingsAll = useMemo(
     () => bookings.filter((b) => b.date === selectedDate && b.status !== 'cancelled'),
     [bookings, selectedDate]
-  );
-
-  const projectedRevenue = useMemo(
-    () => dayBookingsAll.reduce((sum, b) => sum + b.totalPrice, 0),
-    [dayBookingsAll]
   );
 
   const dayManualBlocksCount = useMemo(
@@ -151,7 +144,7 @@ export const AdminPage: React.FC = () => {
       </div>
 
       {/* Animated KPI Metrics */}
-      <div className="mb-8 grid grid-cols-2 gap-5 lg:grid-cols-4">
+      <div className="mb-8 grid grid-cols-1 gap-5 sm:grid-cols-3">
         <div className="surface-card rounded-3xl p-6">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-[var(--text-muted)]">
@@ -163,20 +156,6 @@ export const AdminPage: React.FC = () => {
           </div>
           <p className="mt-3 font-display text-3xl font-extrabold text-[var(--text-primary)]">
             <CountUpNumber value={dayBookingsAll.length} />
-          </p>
-        </div>
-
-        <div className="surface-card rounded-3xl p-6">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-[var(--text-muted)]">
-              {UI_TEXT.admin.kpiRevenue[language]}
-            </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-text)]">
-              <DollarSign className="h-4 w-4" strokeWidth={1.6} />
-            </span>
-          </div>
-          <p className="mt-3 font-display text-3xl font-extrabold text-[var(--text-primary)]">
-            <CountUpNumber value={projectedRevenue} suffix={` ${UI_TEXT.currency[language]}`} />
           </p>
         </div>
 
@@ -390,10 +369,6 @@ export const AdminPage: React.FC = () => {
           ) : (
             <div className="space-y-3">
               {barberAppointments.map((bk) => {
-                const bkServices = bk.serviceIds
-                  .map((id) => services.find((s) => s.id === id)?.name[language])
-                  .filter(Boolean)
-                  .join(' + ');
                 const endTime = minutesToTime(
                   timeToMinutes(bk.startTime) + bk.durationMinutes
                 );
@@ -440,11 +415,7 @@ export const AdminPage: React.FC = () => {
                         <p className="mt-1 text-sm font-bold text-[var(--text-primary)]">
                           {bk.customerName}
                         </p>
-                        <p className="text-xs text-[var(--text-secondary)]">{bkServices}</p>
                       </div>
-                      <span className="text-sm font-extrabold tabular-nums text-[var(--text-primary)]">
-                        {bk.totalPrice} {UI_TEXT.currency[language]}
-                      </span>
                     </div>
 
                     <div className="mt-2.5 flex items-center gap-1.5 text-xs text-[var(--accent-text)]">

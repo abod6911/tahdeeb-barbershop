@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { CalendarCheck, Compass, Home, Scissors, Users } from 'lucide-react';
+import { CalendarCheck, Home, Scissors, Users } from 'lucide-react';
 import { useBooking } from '../context/BookingContext';
 import { UI_TEXT } from '../data/translations';
 import { AppTab } from '../types/booking';
@@ -12,9 +12,8 @@ const DOCK_ITEMS: {
   isPrimary?: boolean;
 }[] = [
   { id: 'home', icon: Home, labelKey: 'home' },
-  { id: 'explore', icon: Compass, labelKey: 'exploreShort' },
-  { id: 'book', icon: Scissors, labelKey: 'bookShort', isPrimary: true },
   { id: 'barbers', icon: Users, labelKey: 'barbers' },
+  { id: 'book', icon: Scissors, labelKey: 'bookShort', isPrimary: true },
   { id: 'bookings', icon: CalendarCheck, labelKey: 'bookingsShort' },
 ];
 

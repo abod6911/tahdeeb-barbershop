@@ -188,7 +188,7 @@ export interface ShopReview {
 }
 
 export interface BookingDraft {
-  step: 1 | 2 | 3 | 4;
+  step: 1 | 2 | 3;
   serviceIds: string[];
   styleId?: string;
   barberId: string | 'any';

@@ -18,11 +18,7 @@ export const TermsPage: React.FC = () => {
             body: 'يمكنك تعديل موعدك أو إلغاؤه مجاناً من قسم "حجوزاتي" قبل ساعتين على الأقل من وقت الموعد، ليتم تحرير الفترة الزمنية فوراً للعملاء الآخرين.',
           },
           {
-            title: '3. الأسعار والدفع',
-            body: 'جميع الأسعار المعروضة بالريال السعودي (SAR) وتشمل ضريبة القيمة المضافة عند التشغيل التجاري. خيار "معاينة الدفع الإلكتروني" في هذه النسخة تجريبي ولا يخصم أي مبالغ حقيقية.',
-          },
-          {
-            title: '4. الاستخدام العادل وحماية النظام',
+            title: '3. الاستخدام العادل وحماية النظام',
             body: 'نطبق حدود حماية تلقائية ضد الطلبات المكررة أو الآلية لضمان بقاء المواعيد متاحة لجميع العملاء بشكل عادل.',
           },
         ]
@@ -36,11 +32,7 @@ export const TermsPage: React.FC = () => {
             body: 'You may reschedule or cancel free of charge from "My Bookings" at least 2 hours before your scheduled time. Cancelling immediately releases the slot back to Available.',
           },
           {
-            title: '3. Pricing & Payments',
-            body: 'Displayed prices are in Saudi Riyals (SAR). The "Online Preview" payment option in this application is a non-charging demonstration.',
-          },
-          {
-            title: '4. Fair Use & Spam Protection',
+            title: '3. Fair Use & Spam Protection',
             body: 'Automated spam protection and rate limiting safeguard booking availability for all genuine clients.',
           },
         ];

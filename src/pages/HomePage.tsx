@@ -14,7 +14,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  Compass,
   ExternalLink,
   MapPin,
   MessageCircle,
@@ -24,9 +23,8 @@ import {
   Users,
 } from 'lucide-react';
 import { useBooking } from '../context/BookingContext';
-import { FAQS, HERO_IMAGE, SHOP_REVIEWS, SPOTLIGHT_IMAGE } from '../data/seedData';
+import { FAQS, HERO_IMAGE, SHOP_REVIEWS } from '../data/seedData';
 import { DAY_NAMES_FULL, UI_TEXT } from '../data/translations';
-import { StyleItem } from '../types/booking';
 import {
   formatTimeDisplay,
   getMergedAnyBarberSlots,
@@ -34,10 +32,8 @@ import {
   getTodayLocal,
 } from '../utils/slotEngine';
 import { LuxuryImage } from '../components/LuxuryImage';
-import { DetailModal } from '../components/DetailModal';
 import { BarberProfileModal } from '../components/BarberProfileModal';
 import { CountUpNumber } from '../components/CountUpNumber';
-import { RubberBandCarousel } from '../components/RubberBandCarousel';
 import { Tooltip } from '../components/Tooltip';
 
 export const HomePage: React.FC = () => {
@@ -48,20 +44,16 @@ export const HomePage: React.FC = () => {
     selectedBranch,
     setBranch,
     barbers,
-    styles,
     bookings,
     manualBlocks,
     userProfile,
     navigateTo,
-    startBookingWithStyle,
     startBookingWithBarber,
   } = useBooking();
 
   const prefersReduced = useReducedMotion();
-  const [selectedStyle, setSelectedStyle] = useState<StyleItem | null>(null);
   const [selectedBarberId, setSelectedBarberId] = useState<string | null>(null);
   const [openFaqId, setOpenFaqId] = useState<string | null>(FAQS[0]?.id ?? null);
-  const carouselRef = useRef<HTMLDivElement>(null);
 
   // Cursor-reactive 3D parallax values for Hero preview (respects reduced motion)
   const heroRef = useRef<HTMLElement>(null);
@@ -99,7 +91,6 @@ export const HomePage: React.FC = () => {
     todayHours && !todayHours.closed && currentHour >= openHour && currentHour < closeHour
   );
 
-  const trendingStyles = useMemo(() => styles.filter((s) => s.trending), [styles]);
   const featuredBarbers = useMemo(() => barbers.slice(0, 4), [barbers]);
   const activeBarberModal = useMemo(
     () => barbers.find((b) => b.id === selectedBarberId) ?? null,
@@ -154,13 +145,6 @@ export const HomePage: React.FC = () => {
 
     return { openToday, onDutyBarbers, hourlyBars };
   }, [barbers, bookings, manualBlocks, todayStr, todayIdx]);
-
-  const scrollCarousel = (direction: 'prev' | 'next') => {
-    if (!carouselRef.current) return;
-    const step = 320;
-    const sign = dir === 'rtl' ? (direction === 'next' ? -1 : 1) : direction === 'next' ? 1 : -1;
-    carouselRef.current.scrollBy({ left: sign * step, behavior: 'smooth' });
-  };
 
   const ForwardIcon = dir === 'rtl' ? ArrowLeft : ArrowRight;
 
@@ -539,7 +523,7 @@ export const HomePage: React.FC = () => {
             </p>
           </div>
 
-          <div className="grid grid-cols-4 gap-3 sm:gap-6 lg:shrink-0">
+          <div className="grid grid-cols-3 gap-4 sm:gap-7 lg:shrink-0">
             {[
               {
                 label: UI_TEXT.home.qaQuickBook[language],
@@ -551,11 +535,6 @@ export const HomePage: React.FC = () => {
                 label: UI_TEXT.home.qaFindBarber[language],
                 icon: Users,
                 action: () => navigateTo('barbers'),
-              },
-              {
-                label: UI_TEXT.home.qaExploreStyles[language],
-                icon: Compass,
-                action: () => navigateTo('explore'),
               },
               {
                 label: UI_TEXT.home.qaMyBookings[language],
@@ -586,171 +565,6 @@ export const HomePage: React.FC = () => {
                 </button>
               );
             })}
-          </div>
-        </section>
-
-        {/* Featured Spotlight Banner (no redundant eyebrow pill, atmospheric gradient + grain) */}
-        <section>
-          <div className="grain-overlay editorial-gradient-card group overflow-hidden rounded-[32px]">
-            <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12">
-              <div className="flex flex-col justify-center p-8 sm:p-12 lg:col-span-6 lg:p-14">
-                <h2 className="font-display text-3xl font-bold leading-tight text-[var(--text-primary)] sm:text-4xl">
-                  {UI_TEXT.home.spotlightTitle[language]}
-                </h2>
-                <p className="mt-5 max-w-lg text-sm leading-[1.8] text-[var(--text-secondary)] sm:text-base">
-                  {UI_TEXT.home.spotlightDesc[language]}
-                </p>
-                <div className="mt-8">
-                  <button
-                    type="button"
-                    onClick={() => navigateTo('explore')}
-                    className="cta-primary inline-flex items-center gap-2.5 rounded-full px-7 py-3.5 text-sm font-bold"
-                  >
-                    <Compass className="h-4 w-4" strokeWidth={1.6} />
-                    {UI_TEXT.home.spotlightCta[language]}
-                  </button>
-                </div>
-              </div>
-
-              <div className="relative min-h-[280px] lg:col-span-6 lg:min-h-[380px]">
-                <LuxuryImage
-                  src={SPOTLIGHT_IMAGE}
-                  alt={
-                    language === 'ar'
-                      ? 'حلاق محترف ينفذ قصة فيد دقيقة في إضاءة داكنة'
-                      : 'Master barber executing a precision fade haircut in moody lighting'
-                  }
-                  width={1600}
-                  height={900}
-                  containerClassName="h-full w-full"
-                  className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
-                />
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-0"
-                  style={{
-                    background:
-                      dir === 'rtl'
-                        ? 'linear-gradient(to left, var(--bg-surface) 0%, transparent 55%)'
-                        : 'linear-gradient(to right, var(--bg-surface) 0%, transparent 55%)',
-                  }}
-                />
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Trending Hairstyles Carousel (Rubber-band overscroll resistance) */}
-        <section>
-          <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <h2 className="font-display text-3xl font-bold text-[var(--text-primary)] sm:text-4xl">
-                {UI_TEXT.home.trendingTitle[language]}
-              </h2>
-              <p className="mt-2 text-sm text-[var(--text-secondary)]">
-                {UI_TEXT.home.trendingSub[language]}
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <Tooltip label={language === 'ar' ? 'السابق' : 'Previous'}>
-                <button
-                  type="button"
-                  onClick={() => scrollCarousel('prev')}
-                  aria-label={language === 'ar' ? 'القصة السابقة' : 'Previous style'}
-                  className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
-                >
-                  {dir === 'rtl' ? (
-                    <ChevronRight className="h-4 w-4" strokeWidth={1.6} />
-                  ) : (
-                    <ChevronLeft className="h-4 w-4" strokeWidth={1.6} />
-                  )}
-                </button>
-              </Tooltip>
-              <Tooltip label={language === 'ar' ? 'التالي' : 'Next'}>
-                <button
-                  type="button"
-                  onClick={() => scrollCarousel('next')}
-                  aria-label={language === 'ar' ? 'القصة التالية' : 'Next style'}
-                  className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
-                >
-                  {dir === 'rtl' ? (
-                    <ChevronLeft className="h-4 w-4" strokeWidth={1.6} />
-                  ) : (
-                    <ChevronRight className="h-4 w-4" strokeWidth={1.6} />
-                  )}
-                </button>
-              </Tooltip>
-              <button
-                type="button"
-                onClick={() => navigateTo('explore')}
-                className="ms-1 min-h-[42px] rounded-full bg-[var(--bg-elevated)] px-5 text-xs font-semibold text-[var(--text-primary)] hover:opacity-90"
-              >
-                {UI_TEXT.home.viewAll[language]}
-              </button>
-            </div>
-          </div>
-
-          <div data-swipe-ignore="true">
-          <RubberBandCarousel scrollRef={carouselRef}>
-            {trendingStyles.map((style) => (
-              <div
-                key={style.id}
-                className="media-card-interactive group relative w-[270px] shrink-0 snap-start overflow-hidden rounded-3xl bg-[var(--bg-surface)] sm:w-[292px]"
-              >
-                <div
-                  onClick={() => setSelectedStyle(style)}
-                  className="relative aspect-[3/4] w-full cursor-pointer"
-                >
-                  <LuxuryImage
-                    src={style.image}
-                    alt={`${style.name[language]} — ${style.shortDesc[language]}`}
-                    width={600}
-                    height={800}
-                    containerClassName="h-full w-full"
-                    className="object-cover object-top transition-transform duration-700 group-hover:scale-105"
-                  />
-                  <div
-                    aria-hidden="true"
-                    className="absolute inset-0"
-                    style={{
-                      background:
-                        'linear-gradient(to top, rgba(11,11,13,0.95) 8%, rgba(11,11,13,0.42) 45%, transparent 78%)',
-                    }}
-                  />
-
-                  <div className="absolute top-4 inset-x-4 flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-md">
-                      <Clock className="h-3 w-3" strokeWidth={1.6} />
-                      {style.durationMinutes} {UI_TEXT.minUnit[language]}
-                    </span>
-                    <span className="rounded-full bg-[#A92616] px-2.5 py-1 text-[11px] font-bold text-white">
-                      {style.price} {UI_TEXT.currency[language]}
-                    </span>
-                  </div>
-
-                  <div className="absolute bottom-0 inset-x-0 p-5">
-                    <h3 className="font-display text-xl font-bold text-white">
-                      {style.name[language]}
-                    </h3>
-                    <p className="mt-1 line-clamp-1 text-xs text-[#D0D0D8]">
-                      {style.shortDesc[language]}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        startBookingWithStyle(style.id);
-                      }}
-                      className="mt-4 inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-full bg-white/16 text-xs font-semibold text-white backdrop-blur-md hover:bg-[#A92616]"
-                    >
-                      <Scissors className="h-3.5 w-3.5" strokeWidth={1.6} />
-                      {UI_TEXT.home.bookThisStyle[language]}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </RubberBandCarousel>
           </div>
         </section>
 
@@ -1096,7 +910,6 @@ export const HomePage: React.FC = () => {
         </section>
       </div>
 
-      <DetailModal styleItem={selectedStyle} onClose={() => setSelectedStyle(null)} />
       <BarberProfileModal barber={activeBarberModal} onClose={() => setSelectedBarberId(null)} />
     </div>
   );

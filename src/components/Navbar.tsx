@@ -30,7 +30,6 @@ const DESKTOP_NAV: {
 }[] = [
   { id: 'home', labelKey: 'home' },
   { id: 'barbers', labelKey: 'barbers' },
-  { id: 'explore', labelKey: 'explore' },
   { id: 'bookings', labelKey: 'bookings' },
 ];
 

@@ -30,7 +30,9 @@ export function buildBookingPassUrl(booking: Booking): string {
   params.set('d', booking.date);
   params.set('t', booking.startTime);
   params.set('m', String(booking.durationMinutes));
-  params.set('p', String(booking.totalPrice));
+  if (booking.totalPrice > 0) {
+    params.set('p', String(booking.totalPrice));
+  }
   if (booking.serviceIds.length > 0) {
     params.set('s', booking.serviceIds.join(','));
   }

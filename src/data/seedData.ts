@@ -775,12 +775,12 @@ export const FAQS: FAQItem[] = [
   {
     id: 'faq-2',
     question: {
-      ar: 'هل يمكنني حجز أكثر من خدمة في نفس الموعد؟',
-      en: 'Can I combine multiple services in one appointment?',
+      ar: 'كيف أستخدم تذكرة الحجز الرقمية (QR)؟',
+      en: 'How do I use my digital QR pass?',
     },
     answer: {
-      ar: 'نعم بالتأكيد. يقوم النظام تلقائياً بجمع المدة المطلوبة (مثلاً 60 دقيقة للشعر واللحية) ويحجب أي وقت لا يكفي لتغطية المدة كاملةً بشكل متواصل.',
-      en: 'Yes. The booking engine automatically totals your duration (e.g. 60 min for Haircut + Beard) and prevents selecting slots right before an existing booking when there is not enough continuous time.',
+      ar: 'بعد تأكيد موعدك يظهر لك رمز QR حقيقي يمكنك عرضه مباشرة عند وصولك للصالون أو فتحه من قسم "حجوزاتي" في أي وقت.',
+      en: 'Right after confirming your appointment, a scannable QR pass is generated. Show it at reception upon arrival or reopen it anytime from "My Bookings".',
     },
   },
   {
@@ -797,12 +797,12 @@ export const FAQS: FAQItem[] = [
   {
     id: 'faq-4',
     question: {
-      ar: 'ما هي وسائل الدفع المتوفرة في الصالون؟',
-      en: 'Which payment methods are accepted?',
+      ar: 'هل يحتاج الحجز إلى دفع إلكتروني؟',
+      en: 'Do I need to pay online to book?',
     },
     answer: {
-      ar: 'نوفر الدفع في الصالون نقداً أو عبر مدى وApple Pay وبطاقات الائتمان، مع خيار معاينة الدفع الإلكتروني أثناء الحجز.',
-      en: 'We accept Cash, Mada, Apple Pay, and major cards at the lounge, plus an online payment preview option during booking.',
+      ar: 'لا، الحجز عبر الموقع مخصص لتثبيت الموعد فقط في ثوانٍ بدون أي دفع إلكتروني.',
+      en: 'No. This website is purely for quick appointment reservation with zero online payment required.',
     },
   },
 ];

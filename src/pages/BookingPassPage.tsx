@@ -27,7 +27,7 @@ import { TahdeebShearsSVG } from '../components/common/TahdeebShearsSVG';
 import { Booking } from '../types/booking';
 
 export const BookingPassPage: React.FC = () => {
-  const { language, barbers, branches, services, bookings, navigateTo } = useBooking();
+  const { language, barbers, branches, bookings, navigateTo } = useBooking();
 
   const pass = useMemo(() => parseBookingPassParams(window.location.search), []);
 
@@ -47,13 +47,6 @@ export const BookingPassPage: React.FC = () => {
       branches.find((b) => b.id === (matchedBooking?.branchId || pass?.branchId)) ?? branches[0],
     [branches, matchedBooking, pass]
   );
-
-  const selectedServices = useMemo(() => {
-    const ids = matchedBooking?.serviceIds ?? pass?.serviceIds ?? [];
-    return ids
-      .map((id) => services.find((s) => s.id === id))
-      .filter((s): s is (typeof services)[number] => Boolean(s));
-  }, [services, matchedBooking, pass]);
 
   if (!pass) {
     return (
@@ -81,7 +74,7 @@ export const BookingPassPage: React.FC = () => {
             <button
               type="button"
               onClick={() => navigateTo('book')}
-              className="min-h-[46px] rounded-full bg-[var(--bg-elevated)] px-7 text-sm font-semibold text-[var(--text-primary)] hover:opacity-90"
+              className="btn-glass min-h-[46px] rounded-full px-7 text-sm font-semibold"
             >
               {UI_TEXT.nav.book[language]}
             </button>
@@ -95,7 +88,6 @@ export const BookingPassPage: React.FC = () => {
   const date = matchedBooking?.date || pass.date;
   const startTime = matchedBooking?.startTime || pass.startTime;
   const durationMinutes = matchedBooking?.durationMinutes || pass.durationMinutes;
-  const totalPrice = matchedBooking?.totalPrice ?? pass.totalPrice;
   const customerName = matchedBooking?.customerName || pass.customerName;
   const endTime = minutesToTime(timeToMinutes(startTime) + durationMinutes);
   const status = matchedBooking?.status ?? 'upcoming';
@@ -131,7 +123,7 @@ export const BookingPassPage: React.FC = () => {
     date,
     startTime,
     durationMinutes,
-    totalPrice,
+    totalPrice: 0,
     customerName: customerName || (language === 'ar' ? 'عميل تَهْذِيب' : 'TAHDEEB Guest'),
     customerPhone: '',
     paymentMethod: 'shop',
@@ -250,30 +242,6 @@ export const BookingPassPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Services & Total */}
-          <div className="rounded-2xl bg-white/[0.03] p-4">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="text-[11px] text-[#A1A1AA]">{UI_TEXT.booking.step1[language]}</p>
-                <p className="mt-1 text-sm font-medium text-white">
-                  {selectedServices.length > 0
-                    ? selectedServices.map((s) => s.name[language]).join(' + ')
-                    : language === 'ar'
-                    ? 'جلسة عناية وحلاقة'
-                    : 'Grooming Session'}
-                </p>
-              </div>
-              <div className="shrink-0 text-end">
-                <p className="text-[11px] text-[#A1A1AA]">
-                  {UI_TEXT.booking.totalPrice[language]}
-                </p>
-                <p className="mt-0.5 font-display text-xl font-extrabold tabular-nums text-white">
-                  {totalPrice} {UI_TEXT.currency[language]}
-                </p>
-              </div>
-            </div>
-          </div>
-
           {/* Branch */}
           <div className="flex items-center justify-between gap-3 rounded-2xl bg-white/[0.03] px-4 py-3.5">
             <div className="min-w-0">
@@ -307,7 +275,7 @@ export const BookingPassPage: React.FC = () => {
             <button
               type="button"
               onClick={() =>
-                downloadICSFile(syntheticBooking, barber, selectedServices, branch, language)
+                downloadICSFile(syntheticBooking, barber, [], branch, language)
               }
               className="flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-white/[0.08] px-4 text-xs font-semibold text-white hover:bg-white/[0.14]"
             >

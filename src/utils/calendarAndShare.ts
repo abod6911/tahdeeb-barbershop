@@ -20,21 +20,22 @@ const escapeICS = (text: string): string =>
 export const downloadICSFile = (
   booking: Booking,
   barber: Barber | undefined,
-  services: ServiceItem[],
+  _services: ServiceItem[],
   branch: Branch | undefined,
   lang: Language
 ): void => {
   const start = toICSDateTime(booking.date, booking.startTime);
   const endTime = minutesToTime(timeToMinutes(booking.startTime) + booking.durationMinutes);
   const end = toICSDateTime(booking.date, endTime);
-  const serviceList = services.map((s) => s.name[lang]).join(' + ');
-  const summary = `${lang === 'ar' ? 'تَهْذِيب' : 'TAHDEEB'}: ${serviceList || (lang === 'ar' ? 'موعد حلاقة' : 'Grooming Session')}`;
+  const summary =
+    lang === 'ar'
+      ? `تَهْذِيب: موعد مع ${barber ? barber.name.ar : 'الحلاق'}`
+      : `TAHDEEB: Appointment with ${barber ? barber.name.en : 'Barber'}`;
   const location = branch ? `${branch.name[lang]} — ${branch.address[lang]}` : 'TAHDEEB Barber & Craft';
   const desc = [
     `${lang === 'ar' ? 'رقم الحجز' : 'Ref'}: ${booking.refCode}`,
     `${lang === 'ar' ? 'الحلاق' : 'Barber'}: ${barber ? barber.name[lang] : ''}`,
-    `${lang === 'ar' ? 'الخدمات' : 'Services'}: ${serviceList}`,
-    `${lang === 'ar' ? 'الإجمالي' : 'Total'}: ${booking.totalPrice} SAR`,
+    `${lang === 'ar' ? 'المدة' : 'Duration'}: ${booking.durationMinutes} ${lang === 'ar' ? 'دقيقة' : 'min'}`,
     booking.notes ? `${lang === 'ar' ? 'ملاحظات' : 'Notes'}: ${booking.notes}` : '',
   ]
     .filter(Boolean)
@@ -73,11 +74,10 @@ export const downloadICSFile = (
 export const buildWhatsAppShareUrl = (
   booking: Booking,
   barber: Barber | undefined,
-  services: ServiceItem[],
+  _services: ServiceItem[],
   branch: Branch | undefined,
   lang: Language
 ): string => {
-  const serviceList = services.map((s) => s.name[lang]).join('، ');
   const dateLabel = formatDisplayDate(booking.date, lang);
   const timeLabel = formatTimeDisplay(booking.startTime, lang);
   const message =
@@ -87,20 +87,16 @@ export const buildWhatsAppShareUrl = (
           `رقم الحجز: ${booking.refCode}`,
           `الفرع: ${branch?.name.ar ?? ''}`,
           `الحلاق: ${barber?.name.ar ?? ''}`,
-          `الخدمات: ${serviceList}`,
           `التاريخ: ${dateLabel}`,
           `الوقت: ${timeLabel} (${booking.durationMinutes} دقيقة)`,
-          `الإجمالي: ${booking.totalPrice} ر.س`,
         ].join('\n')
       : [
           `Appointment Confirmed — TAHDEEB`,
           `Booking Ref: ${booking.refCode}`,
           `Branch: ${branch?.name.en ?? ''}`,
           `Barber: ${barber?.name.en ?? ''}`,
-          `Services: ${serviceList}`,
           `Date: ${dateLabel}`,
           `Time: ${timeLabel} (${booking.durationMinutes} min)`,
-          `Total: ${booking.totalPrice} SAR`,
         ].join('\n');
 
   return `https://wa.me/?text=${encodeURIComponent(message)}`;

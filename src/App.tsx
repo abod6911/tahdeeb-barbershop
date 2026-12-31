@@ -15,9 +15,6 @@ import {
 import { HomePage } from './pages/HomePage';
 import { usePageMeta } from './hooks/usePageMeta';
 
-const ExplorePage = lazy(() =>
-  import('./pages/ExplorePage').then((m) => ({ default: m.ExplorePage }))
-);
 const BarbersPage = lazy(() =>
   import('./pages/BarbersPage').then((m) => ({ default: m.BarbersPage }))
 );
@@ -71,7 +68,7 @@ const AppShell: React.FC = () => {
       case 'home':
         return <HomePage />;
       case 'explore':
-        return <ExplorePage />;
+        return <BookingPage />;
       case 'barbers':
         return <BarbersPage />;
       case 'book':

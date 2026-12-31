@@ -48,7 +48,7 @@ export const Footer: React.FC = () => {
               {UI_TEXT.footer.linksTitle[language]}
             </h4>
             <ul className="space-y-1 text-sm text-[var(--text-secondary)]">
-              {(['home', 'explore', 'barbers', 'book', 'bookings'] as const).map((tab) => (
+              {(['home', 'barbers', 'book', 'bookings'] as const).map((tab) => (
                 <li key={tab}>
                   <button
                     type="button"

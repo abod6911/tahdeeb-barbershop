@@ -280,7 +280,10 @@ export const UI_TEXT = {
     bookAgain: { ar: 'احجز مرة أخرى', en: 'Book Again' },
     showQR: { ar: 'رمز QR', en: 'QR Pass' },
     emptyTitle: { ar: 'لا توجد حجوزات في هذا القسم', en: 'No bookings in this tab yet' },
-    emptyDesc: { ar: 'اختر خدمتك وحلاقك المفضل واحجز موعدك الآن خلال ثوانٍ.', en: 'Choose your services and preferred barber to book your next visit.' },
+    emptyDesc: {
+      ar: 'اختر حلاقك المفضل والوقت المناسب لك واحجز موعدك الآن خلال ثوانٍ.',
+      en: 'Choose your preferred barber and time slot to book your appointment in seconds.',
+    },
     cancelDialogTitle: { ar: 'تأكيد إلغاء الحجز', en: 'Cancel this booking?' },
     cancelDialogDesc: {
       ar: 'سيتم إلغاء الموعد وتحرير هذا الوقت فوراً ليصبح متاحاً مجدداً في جدول الحجز.',

@@ -17,7 +17,6 @@ import {
   CheckCircle2,
   ChevronUp,
   Clock,
-  CreditCard,
   MapPin,
   MessageCircle,
   Moon,
@@ -27,17 +26,15 @@ import {
   Sun,
   Sunset,
   Users,
-  Wallet,
   X,
 } from 'lucide-react';
 import { useBooking } from '../context/BookingContext';
-import { CATEGORY_LABELS, formatSelectedServicesCount, UI_TEXT } from '../data/translations';
-import { ServiceCategory, SlotPeriod } from '../types/booking';
+import { UI_TEXT } from '../data/translations';
+import { SlotPeriod } from '../types/booking';
 import {
   formatDisplayDate,
   formatTimeDisplay,
   getBarberDaySlots,
-  getCoveredSlots,
   getDateAvailabilityLevel,
   getMergedAnyBarberSlots,
   getNextAvailableSlot,
@@ -51,8 +48,6 @@ import { FieldErrors } from '../utils/validation';
 import { LuxuryImage } from '../components/LuxuryImage';
 import { QRCodeSVG } from '../components/QRCodeSVG';
 import { buildBookingPassRelativePath, buildBookingPassUrl } from '../utils/bookingPass';
-
-const STEP_CATS: ServiceCategory[] = ['all', 'haircuts', 'skin-fade', 'beard', 'vip', 'skincare', 'kids'];
 
 const STEP_SLIDE_VARIANTS = {
   enter: (direction: number) => ({
@@ -69,23 +64,19 @@ const STEP_SLIDE_VARIANTS = {
   }),
 };
 
+const APPOINTMENT_DURATION = 30;
+
 export const BookingPage: React.FC = () => {
   const {
     language,
     dir,
     selectedBranch,
     barbers,
-    services,
-    styles,
     bookings,
     manualBlocks,
     bookingDraft,
-    draftServices,
-    draftTotalDuration,
-    draftTotalPrice,
     lastConfirmedBooking,
     updateDraft,
-    toggleDraftService,
     confirmBooking,
     cancelReschedule,
     clearLastConfirmed,
@@ -94,31 +85,29 @@ export const BookingPage: React.FC = () => {
     registerBackHandler,
   } = useBooking();
 
-  const [serviceCat, setServiceCat] = useState<ServiceCategory>('all');
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [shakeSeq, setShakeSeq] = useState(0);
   const [honeypot, setHoneypot] = useState('');
   const [mobileSummaryOpen, setMobileSummaryOpen] = useState(false);
   const [isInputFocused, setIsInputFocused] = useState(false);
-
-  const prevStepRef = useRef<number>(bookingDraft.step);
   const [stepDirection, setStepDirection] = useState<number>(1);
+  const prevStepRef = useRef<number>(bookingDraft.step);
+
   const sheetY = useMotionValue(0);
-  const dragControls = useDragControls();
+  const sheetDragControls = useDragControls();
 
   const scrollToTopClean = () => {
-    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
-    document.documentElement.scrollTop = 0;
-    document.body.scrollTop = 0;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   useEffect(() => {
-    scrollToTopClean();
-    setIsInputFocused(false);
-  }, [bookingDraft.step, lastConfirmedBooking]);
+    if (lastConfirmedBooking) {
+      scrollToTopClean();
+    }
+  }, [lastConfirmedBooking]);
 
-  const goToStep = (nextStep: 1 | 2 | 3 | 4) => {
+  const goToStep = (nextStep: 1 | 2 | 3) => {
     const dirSign = nextStep >= prevStepRef.current ? 1 : -1;
     setStepDirection(dir === 'rtl' ? -dirSign : dirSign);
     prevStepRef.current = nextStep;
@@ -126,9 +115,13 @@ export const BookingPage: React.FC = () => {
     scrollToTopClean();
   };
 
-  // Register booking wizard back handler so edge-swipe steps cleanly 4 -> 3 -> 2 -> 1
+  // Unified back handler: edge-swipe steps smoothly 3 -> 2 -> 1 -> previous page
   useEffect(() => {
     return registerBackHandler('booking-wizard', () => {
+      if (mobileSummaryOpen) {
+        setMobileSummaryOpen(false);
+        return true;
+      }
       if (lastConfirmedBooking) {
         clearLastConfirmed();
         return true;
@@ -139,27 +132,17 @@ export const BookingPage: React.FC = () => {
       }
       return false;
     });
-  }, [registerBackHandler, lastConfirmedBooking, bookingDraft.step, clearLastConfirmed]);
+  }, [registerBackHandler, mobileSummaryOpen, lastConfirmedBooking, bookingDraft.step, clearLastConfirmed]);
 
-  const getNextStepCtaLabel = (step: 1 | 2 | 3): string => {
+  const getNextStepCtaLabel = (step: 1 | 2): string => {
     if (step === 1) {
-      return language === 'ar' ? 'التالي: اختر الحلاق' : 'Next: Choose Barber';
-    }
-    if (step === 2) {
       return language === 'ar' ? 'التالي: التاريخ والوقت' : 'Next: Date & Time';
     }
-    return language === 'ar' ? 'التالي: بيانات الحجز' : 'Next: Your Details';
+    return language === 'ar' ? 'التالي: تأكيد الموعد' : 'Next: Confirm';
   };
 
-  const effectiveDuration = draftTotalDuration > 0 ? draftTotalDuration : 30;
   const excludeBookingId = bookingDraft.reschedulingBookingId || null;
-
   const calendarDays = useMemo(() => getNextNDays(14, language), [language]);
-
-  const selectedStyle = useMemo(
-    () => styles.find((s) => s.id === bookingDraft.styleId) ?? null,
-    [styles, bookingDraft.styleId]
-  );
 
   const selectedBarber = useMemo(
     () =>
@@ -169,17 +152,12 @@ export const BookingPage: React.FC = () => {
     [barbers, bookingDraft.barberId]
   );
 
-  const filteredServices = useMemo(
-    () => (serviceCat === 'all' ? services : services.filter((s) => s.category === serviceCat)),
-    [services, serviceCat]
-  );
-
   const liveSlots = useMemo(() => {
     if (bookingDraft.barberId === 'any') {
       return getMergedAnyBarberSlots({
         barbers,
         date: bookingDraft.date,
-        durationMinutes: effectiveDuration,
+        durationMinutes: APPOINTMENT_DURATION,
         bookings,
         manualBlocks,
         excludeBookingId,
@@ -189,7 +167,7 @@ export const BookingPage: React.FC = () => {
     return getBarberDaySlots({
       barber: selectedBarber,
       date: bookingDraft.date,
-      durationMinutes: effectiveDuration,
+      durationMinutes: APPOINTMENT_DURATION,
       bookings,
       manualBlocks,
       excludeBookingId,
@@ -199,16 +177,10 @@ export const BookingPage: React.FC = () => {
     bookingDraft.date,
     barbers,
     selectedBarber,
-    effectiveDuration,
     bookings,
     manualBlocks,
     excludeBookingId,
   ]);
-
-  const coveredSelectedSlots = useMemo(() => {
-    if (!bookingDraft.startTime) return new Set<string>();
-    return new Set(getCoveredSlots(bookingDraft.startTime, effectiveDuration));
-  }, [bookingDraft.startTime, effectiveDuration]);
 
   const slotsByPeriod = useMemo(() => {
     const groups: Record<SlotPeriod, typeof liveSlots> = {
@@ -216,77 +188,24 @@ export const BookingPage: React.FC = () => {
       afternoon: [],
       evening: [],
     };
-    for (const s of liveSlots) {
-      groups[s.period].push(s);
-    }
+    liveSlots.forEach((slot) => groups[slot.period].push(slot));
     return groups;
   }, [liveSlots]);
 
+  const selectedSlotObj = useMemo(
+    () => liveSlots.find((s) => s.time === bookingDraft.startTime) ?? null,
+    [liveSlots, bookingDraft.startTime]
+  );
+
   const assignedBarberForSlot = useMemo(() => {
-    if (!bookingDraft.startTime) return selectedBarber;
-    if (selectedBarber) return selectedBarber;
-    const match = liveSlots.find((s) => s.time === bookingDraft.startTime);
-    return match?.assignedBarberId
-      ? barbers.find((b) => b.id === match.assignedBarberId) ?? null
-      : null;
-  }, [bookingDraft.startTime, selectedBarber, liveSlots, barbers]);
+    if (bookingDraft.barberId !== 'any' || !selectedSlotObj?.assignedBarberId) return null;
+    return barbers.find((b) => b.id === selectedSlotObj.assignedBarberId) ?? null;
+  }, [bookingDraft.barberId, selectedSlotObj, barbers]);
 
-  const barberIsOffSelectedDate =
-    selectedBarber !== null && !isBarberWorkingOnDate(selectedBarber, bookingDraft.date);
-
-  const canProceedFromStep = (step: 1 | 2 | 3 | 4): boolean => {
-    if (step === 1) return bookingDraft.serviceIds.length > 0;
-    if (step === 2) return true;
-    if (step === 3) return Boolean(bookingDraft.startTime);
-    return true;
-  };
-
-  const handleConfirm = (e: React.FormEvent) => {
-    e.preventDefault();
-    setFormError(null);
-    setFieldErrors({});
-    const res = confirmBooking(honeypot);
-    if (!res.ok) {
-      if (res.error === 'spam_blocked') {
-        setFormError(
-          language === 'ar' ? 'تعذر معالجة الطلب. حاول مجدداً.' : 'Unable to process submission.'
-        );
-        return;
-      }
-      if (res.fieldErrors) {
-        setFieldErrors(res.fieldErrors);
-        setShakeSeq((s) => s + 1);
-      }
-      if (res.error === 'rate_limit') {
-        setFormError(res.fieldErrors?.rateLimit ?? null);
-      } else if (res.error === 'invalid_name') {
-        setFormError(res.fieldErrors?.customerName ?? UI_TEXT.booking.validationName[language]);
-      } else if (res.error === 'invalid_phone') {
-        setFormError(res.fieldErrors?.customerPhone ?? UI_TEXT.booking.validationPhone[language]);
-      } else if (res.error === 'slot_unavailable') {
-        setFormError(UI_TEXT.booking.validationSlot[language]);
-        goToStep(3);
-        updateDraft({ startTime: null });
-      } else if (res.error === 'missing_services') {
-        goToStep(1);
-      } else {
-        goToStep(3);
-      }
-    }
-  };
-
-  const handleSheetDragEnd = (_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
-    const velocity = sheetY.getVelocity();
-    if (info.offset.y > 100 || velocity > 440) {
-      animate(sheetY, 520, { type: 'spring', duration: 0.5, bounce: 0, velocity });
-      window.setTimeout(() => {
-        sheetY.set(0);
-        setMobileSummaryOpen(false);
-      }, 180);
-    } else {
-      animate(sheetY, 0, { type: 'spring', duration: 0.5, bounce: 0, velocity });
-    }
-  };
+  const barberIsOffSelectedDate = useMemo(() => {
+    if (!selectedBarber) return false;
+    return !isBarberWorkingOnDate(selectedBarber, bookingDraft.date);
+  }, [selectedBarber, bookingDraft.date]);
 
   const reschedulingTarget = useMemo(
     () =>
@@ -296,12 +215,53 @@ export const BookingPage: React.FC = () => {
     [bookings, bookingDraft.reschedulingBookingId]
   );
 
-  // Confirmation Screen
+  const canProceedFromStep = (step: 1 | 2 | 3): boolean => {
+    if (step === 1) return Boolean(bookingDraft.barberId);
+    if (step === 2) return Boolean(bookingDraft.startTime);
+    return true;
+  };
+
+  const handleConfirmSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+    setFieldErrors({});
+    const res = confirmBooking(honeypot);
+    if (!res.ok) {
+      setShakeSeq((n) => n + 1);
+      if (res.fieldErrors) setFieldErrors(res.fieldErrors);
+
+      if (res.error === 'invalid_name') {
+        setFormError(UI_TEXT.booking.validationName[language]);
+      } else if (res.error === 'invalid_phone') {
+        setFormError(UI_TEXT.booking.validationPhone[language]);
+      } else if (res.error === 'rate_limit') {
+        setFormError(res.fieldErrors?.rateLimit || 'Too many requests');
+      } else if (res.error === 'spam_blocked') {
+        setFormError(language === 'ar' ? 'تم رفض الطلب.' : 'Request rejected.');
+      } else if (res.error === 'slot_unavailable' || res.error === 'missing_slot') {
+        setFormError(UI_TEXT.booking.validationSlot[language]);
+        updateDraft({ startTime: null });
+        goToStep(2);
+      }
+    }
+  };
+
+  const handleSheetDragEnd = (_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
+    const velocity = sheetY.getVelocity();
+    if (info.offset.y > 100 || velocity > 440) {
+      animate(sheetY, 480, { type: 'spring', duration: 0.4, bounce: 0, velocity });
+      window.setTimeout(() => {
+        sheetY.set(0);
+        setMobileSummaryOpen(false);
+      }, 150);
+    } else {
+      animate(sheetY, 0, { type: 'spring', stiffness: 360, damping: 32, velocity });
+    }
+  };
+
+  // Confirmation Screen (Zero price, zero services, zero payment!)
   if (lastConfirmedBooking) {
     const confirmedBarber = barbers.find((b) => b.id === lastConfirmedBooking.barberId);
-    const confirmedServices = lastConfirmedBooking.serviceIds
-      .map((id) => services.find((s) => s.id === id))
-      .filter((s): s is NonNullable<typeof s> => Boolean(s));
     const endTime = minutesToTime(
       timeToMinutes(lastConfirmedBooking.startTime) + lastConfirmedBooking.durationMinutes
     );
@@ -367,7 +327,7 @@ export const BookingPage: React.FC = () => {
                   window.dispatchEvent(new PopStateEvent('popstate'));
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className="mt-3 inline-flex min-h-[40px] items-center justify-center rounded-full bg-[var(--bg-elevated)] px-5 text-xs font-semibold text-[#E5C98B] transition hover:opacity-90"
+                className="btn-brass mt-3 inline-flex min-h-[40px] items-center justify-center rounded-full px-5 text-xs font-semibold"
               >
                 {language === 'ar' ? 'فتح التذكرة الرقمية' : 'Open Digital Pass'}
               </a>
@@ -386,7 +346,7 @@ export const BookingPage: React.FC = () => {
                     alt={confirmedBarber.name[language]}
                     width={80}
                     height={80}
-                    containerClassName="h-10 w-10 rounded-full shrink-0"
+                    containerClassName="h-11 w-11 rounded-full shrink-0"
                     className="object-cover object-top"
                   />
                 )}
@@ -414,24 +374,6 @@ export const BookingPage: React.FC = () => {
                 {UI_TEXT.minUnit[language]})
               </p>
             </div>
-
-            <div>
-              <p className="text-[11px] text-[var(--text-muted)]">
-                {UI_TEXT.booking.step1[language]}
-              </p>
-              <p className="mt-1 text-sm font-medium text-[var(--text-primary)]">
-                {confirmedServices.map((s) => s.name[language]).join(' + ')}
-              </p>
-            </div>
-
-            <div>
-              <p className="text-[11px] text-[var(--text-muted)]">
-                {UI_TEXT.booking.totalPrice[language]}
-              </p>
-              <p className="mt-1 font-display text-lg font-extrabold text-[var(--text-primary)]">
-                {lastConfirmedBooking.totalPrice} {UI_TEXT.currency[language]}
-              </p>
-            </div>
           </div>
 
           <div className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -441,12 +383,12 @@ export const BookingPage: React.FC = () => {
                 downloadICSFile(
                   lastConfirmedBooking,
                   confirmedBarber,
-                  confirmedServices,
+                  [],
                   selectedBranch,
                   language
                 )
               }
-              className="flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-[var(--bg-elevated)] px-5 text-sm font-semibold text-[var(--text-primary)] hover:opacity-90"
+              className="btn-glass flex min-h-[46px] items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold"
             >
               <CalendarPlus className="h-4 w-4" strokeWidth={1.6} />
               {UI_TEXT.booking.addToCalendar[language]}
@@ -456,7 +398,7 @@ export const BookingPage: React.FC = () => {
               href={buildWhatsAppShareUrl(
                 lastConfirmedBooking,
                 confirmedBarber,
-                confirmedServices,
+                [],
                 selectedBranch,
                 language
               )}
@@ -487,7 +429,7 @@ export const BookingPage: React.FC = () => {
             <button
               type="button"
               onClick={clearLastConfirmed}
-              className="min-h-[48px] rounded-full bg-[var(--bg-subtle)] px-6 text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              className="btn-glass min-h-[48px] rounded-full px-6 text-sm font-semibold"
             >
               {UI_TEXT.booking.bookAnother[language]}
             </button>
@@ -500,11 +442,10 @@ export const BookingPage: React.FC = () => {
   const BackIcon = dir === 'rtl' ? ArrowRight : ArrowLeft;
   const NextIcon = dir === 'rtl' ? ArrowLeft : ArrowRight;
 
-  const stepsMeta: { step: 1 | 2 | 3 | 4; label: string }[] = [
-    { step: 1, label: UI_TEXT.booking.step1[language] },
-    { step: 2, label: UI_TEXT.booking.step2[language] },
-    { step: 3, label: UI_TEXT.booking.step3[language] },
-    { step: 4, label: UI_TEXT.booking.step4[language] },
+  const stepsMeta: { step: 1 | 2 | 3; label: string }[] = [
+    { step: 1, label: UI_TEXT.booking.barberLabel[language] },
+    { step: 2, label: UI_TEXT.booking.dateTimeLabel[language] },
+    { step: 3, label: language === 'ar' ? 'تأكيد الموعد' : 'Confirm' },
   ];
 
   const renderSummaryBody = () => (
@@ -521,72 +462,6 @@ export const BookingPage: React.FC = () => {
           {selectedBranch.name[language]}
         </span>
       </div>
-
-      <div className="space-y-2">
-        {draftServices.length === 0 ? (
-          <p className="rounded-2xl bg-[var(--bg-subtle)] p-3.5 text-center text-xs text-[var(--text-muted)]">
-            {UI_TEXT.booking.noServicesYet[language]}
-          </p>
-        ) : (
-          draftServices.map((srv) => (
-            <div
-              key={srv.id}
-              className="flex items-center justify-between gap-2 rounded-2xl bg-[var(--bg-subtle)] px-3.5 py-2.5 text-xs"
-            >
-              <div className="min-w-0">
-                <p className="truncate font-semibold text-[var(--text-primary)]">
-                  {srv.name[language]}
-                </p>
-                <p className="text-[11px] text-[var(--text-muted)]">
-                  {srv.durationMinutes} {UI_TEXT.minUnit[language]}
-                </p>
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <span className="font-bold text-[var(--text-primary)]">
-                  {srv.price} {UI_TEXT.currency[language]}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => toggleDraftService(srv.id)}
-                  aria-label={language === 'ar' ? 'إزالة الخدمة' : 'Remove service'}
-                  className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--accent-text)]"
-                >
-                  <X className="h-4 w-4" strokeWidth={1.8} />
-                </button>
-              </div>
-            </div>
-          ))
-        )}
-      </div>
-
-      {selectedStyle && (
-        <div className="flex items-center gap-3 rounded-2xl bg-[var(--bg-subtle)] p-2.5">
-          <LuxuryImage
-            src={selectedStyle.image}
-            alt={selectedStyle.name[language]}
-            width={88}
-            height={88}
-            containerClassName="h-11 w-11 rounded-xl shrink-0"
-            className="object-cover object-top"
-          />
-          <div className="min-w-0 flex-1">
-            <p className="text-[10px] text-[var(--text-muted)]">
-              {UI_TEXT.booking.styleLabel[language]}
-            </p>
-            <p className="truncate text-xs font-semibold text-[var(--text-primary)]">
-              {selectedStyle.name[language]}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => updateDraft({ styleId: undefined })}
-            aria-label={language === 'ar' ? 'إزالة القصة المرجعية' : 'Remove style'}
-            className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-          >
-            <X className="h-4 w-4" strokeWidth={1.8} />
-          </button>
-        </div>
-      )}
 
       <div className="flex items-center justify-between gap-2 text-xs">
         <span className="text-[var(--text-muted)]">{UI_TEXT.booking.barberLabel[language]}</span>
@@ -609,7 +484,7 @@ export const BookingPage: React.FC = () => {
             <p className="font-bold text-[var(--accent-text)]">
               {formatTimeDisplay(bookingDraft.startTime, language)} –{' '}
               {formatTimeDisplay(
-                minutesToTime(timeToMinutes(bookingDraft.startTime) + effectiveDuration),
+                minutesToTime(timeToMinutes(bookingDraft.startTime) + APPOINTMENT_DURATION),
                 language
               )}
             </p>
@@ -619,30 +494,17 @@ export const BookingPage: React.FC = () => {
         </div>
       </div>
 
-      <div className="space-y-2 pt-3" style={{ borderTop: '1px solid var(--divider)' }}>
-        <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
-          <span>{UI_TEXT.booking.totalDuration[language]}</span>
-          <span className="font-semibold text-[var(--text-primary)]">
-            {draftTotalDuration} {UI_TEXT.minUnit[language]}
-          </span>
-        </div>
-        <div className="flex items-center justify-between">
-          <span className="text-sm font-semibold text-[var(--text-primary)]">
-            {UI_TEXT.booking.totalPrice[language]}
-          </span>
-          <span className="font-display text-2xl font-extrabold tabular-nums text-[var(--text-primary)]">
-            {draftTotalPrice}{' '}
-            <span className="text-xs font-medium text-[var(--text-muted)]">
-              {UI_TEXT.currency[language]}
-            </span>
-          </span>
-        </div>
+      <div className="flex items-center justify-between pt-3 text-xs text-[var(--text-secondary)]" style={{ borderTop: '1px solid var(--divider)' }}>
+        <span>{language === 'ar' ? 'مدة الموعد' : 'Duration'}</span>
+        <span className="font-semibold text-[var(--text-primary)]">
+          {APPOINTMENT_DURATION} {UI_TEXT.minUnit[language]}
+        </span>
       </div>
     </div>
   );
 
   return (
-    <div className="mx-auto max-w-7xl px-5 pb-28 pt-6 sm:px-6 lg:px-8 lg:pb-24 lg:pt-14">
+    <div className="mx-auto max-w-7xl px-5 pb-32 pt-6 sm:px-6 lg:px-8 lg:pb-24 lg:pt-14">
       {/* Compact mobile back / exit bar */}
       <div className="mb-4 flex items-center justify-between lg:hidden">
         <button
@@ -656,7 +518,7 @@ export const BookingPage: React.FC = () => {
             : UI_TEXT.nav.home[language]}
         </button>
         <span className="text-xs font-semibold tabular-nums text-[var(--text-muted)]">
-          {bookingDraft.step} / 4
+          {bookingDraft.step} / 3
         </span>
       </div>
 
@@ -665,7 +527,9 @@ export const BookingPage: React.FC = () => {
           {UI_TEXT.booking.title[language]}
         </h1>
         <p className="mt-2 text-sm text-[var(--text-secondary)]">
-          {UI_TEXT.booking.subtitle[language]}
+          {language === 'ar'
+            ? 'اختر حلاقك والوقت المناسب لك وثبّت موعدك مباشرة خلال ثوانٍ.'
+            : 'Choose your barber and preferred time slot to lock your appointment in seconds.'}
         </p>
       </div>
 
@@ -681,47 +545,37 @@ export const BookingPage: React.FC = () => {
           <button
             type="button"
             onClick={cancelReschedule}
-            className="min-h-[38px] rounded-full bg-[var(--bg-surface)] px-4 text-xs font-semibold text-[var(--text-primary)] hover:opacity-90"
+            className="rounded-full bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-primary)]"
           >
             {UI_TEXT.booking.cancelReschedule[language]}
           </button>
         </div>
       )}
 
-      {/* Clean 2x2 Mobile / Horizontal Desktop Stepper */}
-      <div className="mb-8 grid grid-cols-2 gap-2.5 sm:flex sm:items-center sm:overflow-x-auto sm:no-scrollbar sm:pb-1">
+      {/* Clean 3-Step Horizontal Stepper */}
+      <div className="mb-8 grid grid-cols-3 gap-2 sm:flex sm:items-center sm:gap-3">
         {stepsMeta.map((item, idx) => {
           const isCurrent = bookingDraft.step === item.step;
           const isCompleted = bookingDraft.step > item.step;
-          const clickable =
-            item.step === 1 ||
-            (item.step === 2 && bookingDraft.serviceIds.length > 0) ||
-            (item.step === 3 && bookingDraft.serviceIds.length > 0) ||
-            (item.step === 4 && bookingDraft.serviceIds.length > 0 && Boolean(bookingDraft.startTime));
+          const clickable = item.step < bookingDraft.step || canProceedFromStep(bookingDraft.step);
 
           return (
             <React.Fragment key={item.step}>
               <button
                 type="button"
-                disabled={!clickable}
-                onClick={() => clickable && goToStep(item.step)}
-                className={`flex min-h-[44px] items-center justify-center gap-2 rounded-full px-3 text-xs font-semibold sm:shrink-0 sm:justify-start sm:gap-2.5 sm:px-4 sm:text-sm ${
+                disabled={!clickable && !isCurrent}
+                onClick={() => {
+                  if (item.step < bookingDraft.step || clickable) {
+                    goToStep(item.step);
+                  }
+                }}
+                className={`flex min-h-[46px] items-center justify-center gap-2 rounded-full px-3 text-xs font-semibold transition sm:px-5 sm:text-sm ${
                   isCurrent
                     ? 'bg-[#A92616] text-white'
                     : isCompleted
-                    ? 'text-emerald-400'
-                    : clickable
-                    ? 'bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                    : 'bg-[var(--bg-subtle)] text-[var(--text-muted)] opacity-60'
+                    ? 'bg-[var(--status-open-bg)] text-[var(--status-open-text)]'
+                    : 'bg-[var(--bg-surface)] text-[var(--text-muted)]'
                 }`}
-                style={
-                  isCompleted && !isCurrent
-                    ? {
-                        backgroundColor: 'var(--status-open-bg)',
-                        color: 'var(--status-open-text)',
-                      }
-                    : undefined
-                }
               >
                 <span
                   className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
@@ -737,7 +591,7 @@ export const BookingPage: React.FC = () => {
                 <span className="truncate">{item.label}</span>
               </button>
               {idx < stepsMeta.length - 1 && (
-                <div className="hidden h-px w-5 shrink-0 bg-[var(--divider)] sm:block sm:w-8" />
+                <div className="hidden h-px w-6 shrink-0 bg-[var(--divider)] sm:block sm:w-10" />
               )}
             </React.Fragment>
           );
@@ -748,165 +602,10 @@ export const BookingPage: React.FC = () => {
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
         <div className="overflow-x-clip lg:col-span-8">
           <AnimatePresence mode="wait" custom={stepDirection}>
-            {/* STEP 1 */}
+            {/* STEP 1 — CHOOSE BARBER */}
             {bookingDraft.step === 1 && (
               <motion.div
                 key="step-1"
-                custom={stepDirection}
-                variants={STEP_SLIDE_VARIANTS}
-                initial="enter"
-                animate="center"
-                exit="exit"
-                transition={{ duration: 0.32, ease: [0.77, 0, 0.175, 1] }}
-                className="surface-card space-y-6 rounded-3xl p-5 sm:p-8"
-              >
-                <div>
-                  <h2 className="font-display text-xl font-bold text-[var(--text-primary)] sm:text-2xl">
-                    {UI_TEXT.booking.step1Title[language]}
-                  </h2>
-                  <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
-                    {UI_TEXT.booking.step1Desc[language]}
-                  </p>
-                </div>
-
-                <div data-swipe-ignore="true" className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
-                  {STEP_CATS.map((cat) => (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => setServiceCat(cat)}
-                      className={`min-h-[40px] shrink-0 rounded-full px-4 text-xs font-semibold ${
-                        serviceCat === cat
-                          ? 'bg-[var(--text-primary)] text-[var(--bg-page)]'
-                          : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                      }`}
-                    >
-                      {CATEGORY_LABELS[cat][language]}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                  {filteredServices.map((srv) => {
-                    const checked = bookingDraft.serviceIds.includes(srv.id);
-                    return (
-                      <button
-                        key={srv.id}
-                        type="button"
-                        onClick={() => toggleDraftService(srv.id)}
-                        className={`flex items-start gap-3.5 rounded-2xl p-3.5 text-start ${
-                          checked
-                            ? 'bg-[var(--accent-soft)] ring-1 ring-[#A92616]'
-                            : 'bg-[var(--bg-subtle)] hover:bg-[var(--bg-elevated)]'
-                        }`}
-                      >
-                        <LuxuryImage
-                          src={srv.image}
-                          alt={srv.name[language]}
-                          width={120}
-                          height={140}
-                          containerClassName="h-16 w-14 shrink-0 rounded-xl"
-                          className="object-cover object-top"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-start justify-between gap-2">
-                            <p className="text-sm font-bold text-[var(--text-primary)]">
-                              {srv.name[language]}
-                            </p>
-                            <span
-                              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
-                                checked ? 'bg-[#A92616] text-white' : 'bg-[var(--bg-elevated)]'
-                              }`}
-                            >
-                              {checked && <Check className="h-3 w-3" strokeWidth={2.5} />}
-                            </span>
-                          </div>
-                          <p className="mt-0.5 line-clamp-1 text-xs text-[var(--text-secondary)]">
-                            {srv.shortDesc[language]}
-                          </p>
-                          <div className="mt-2 flex items-center justify-between text-xs">
-                            <span className="inline-flex items-center gap-1 text-[var(--text-muted)]">
-                              <Clock className="h-3 w-3" strokeWidth={1.6} />
-                              {srv.durationMinutes} {UI_TEXT.minUnit[language]}
-                            </span>
-                            <span className="font-bold text-[var(--text-primary)]">
-                              {srv.price} {UI_TEXT.currency[language]}
-                            </span>
-                          </div>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="pt-4" style={{ borderTop: '1px solid var(--divider)' }}>
-                  <div className="mb-2 flex items-center gap-2">
-                    <Sparkles className="h-4 w-4 text-[var(--accent-text)]" strokeWidth={1.6} />
-                    <h3 className="text-sm font-bold text-[var(--text-primary)]">
-                      {UI_TEXT.booking.optionalStyleTitle[language]}
-                    </h3>
-                  </div>
-                  <p className="mb-3 text-xs text-[var(--text-secondary)]">
-                    {UI_TEXT.booking.optionalStyleDesc[language]}
-                  </p>
-                  <div className="no-scrollbar flex gap-3 overflow-x-auto pb-2">
-                    {styles.map((style) => {
-                      const active = bookingDraft.styleId === style.id;
-                      return (
-                        <button
-                          key={style.id}
-                          type="button"
-                          onClick={() => updateDraft({ styleId: active ? undefined : style.id })}
-                          className={`group relative w-28 shrink-0 overflow-hidden rounded-2xl text-start ${
-                            active ? 'ring-2 ring-[#A92616]' : ''
-                          }`}
-                        >
-                          <div className="relative aspect-[3/4] w-full">
-                            <LuxuryImage
-                              src={style.image}
-                              alt={style.name[language]}
-                              width={220}
-                              height={293}
-                              containerClassName="h-full w-full"
-                              className="object-cover object-top"
-                            />
-                            <div
-                              aria-hidden="true"
-                              className="absolute inset-0 bg-gradient-to-t from-[#0B0B0D] via-transparent to-transparent"
-                            />
-                            {active && (
-                              <span className="absolute top-2 end-2 flex h-5 w-5 items-center justify-center rounded-full bg-[#A92616] text-white">
-                                <Check className="h-3 w-3" strokeWidth={2.5} />
-                              </span>
-                            )}
-                            <p className="absolute bottom-2 inset-x-2 truncate text-[11px] font-semibold text-white">
-                              {style.name[language]}
-                            </p>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="flex justify-end pt-2">
-                  <button
-                    type="button"
-                    disabled={!canProceedFromStep(1)}
-                    onClick={() => goToStep(2)}
-                    className="cta-primary inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full px-8 text-sm font-bold disabled:opacity-40 sm:w-auto"
-                  >
-                    {getNextStepCtaLabel(1)}
-                    <NextIcon className="h-4 w-4" strokeWidth={1.7} />
-                  </button>
-                </div>
-              </motion.div>
-            )}
-
-            {/* STEP 2 */}
-            {bookingDraft.step === 2 && (
-              <motion.div
-                key="step-2"
                 custom={stepDirection}
                 variants={STEP_SLIDE_VARIANTS}
                 initial="enter"
@@ -969,7 +668,7 @@ export const BookingPage: React.FC = () => {
                       barber,
                       bookings,
                       manualBlocks,
-                      effectiveDuration
+                      APPOINTMENT_DURATION
                     );
                     return (
                       <button
@@ -1041,31 +740,23 @@ export const BookingPage: React.FC = () => {
                   })}
                 </div>
 
-                <div className="flex items-center justify-between gap-3 pt-2">
+                <div className="flex justify-end pt-2">
                   <button
                     type="button"
-                    onClick={() => goToStep(1)}
-                    className="inline-flex min-h-[46px] items-center gap-2 rounded-full bg-[var(--bg-elevated)] px-5 text-sm font-semibold text-[var(--text-primary)] hover:opacity-90"
+                    onClick={() => goToStep(2)}
+                    className="cta-primary inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full px-8 text-sm font-bold sm:w-auto"
                   >
-                    <BackIcon className="h-4 w-4" strokeWidth={1.6} />
-                    {UI_TEXT.booking.back[language]}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => goToStep(3)}
-                    className="cta-primary inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-full px-8 text-sm font-bold sm:flex-initial"
-                  >
-                    {getNextStepCtaLabel(2)}
+                    {getNextStepCtaLabel(1)}
                     <NextIcon className="h-4 w-4" strokeWidth={1.7} />
                   </button>
                 </div>
               </motion.div>
             )}
 
-            {/* STEP 3 */}
-            {bookingDraft.step === 3 && (
+            {/* STEP 2 — DATE & LIVE TIME SLOTS */}
+            {bookingDraft.step === 2 && (
               <motion.div
-                key="step-3"
+                key="step-2"
                 custom={stepDirection}
                 variants={STEP_SLIDE_VARIANTS}
                 initial="enter"
@@ -1091,13 +782,9 @@ export const BookingPage: React.FC = () => {
                     return (
                       <button
                         type="button"
-                        onClick={() => {
-                          updateDraft({ startTime: earliest.time });
-                        }}
+                        onClick={() => updateDraft({ startTime: earliest.time })}
                         className={`inline-flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-full px-4 text-xs font-bold ${
-                          isPicked
-                            ? 'cta-primary'
-                            : 'btn-brass'
+                          isPicked ? 'cta-primary' : 'btn-brass'
                         }`}
                       >
                         {isPicked ? (
@@ -1121,7 +808,7 @@ export const BookingPage: React.FC = () => {
                       barbers,
                       bookingDraft.barberId,
                       d.date,
-                      effectiveDuration,
+                      APPOINTMENT_DURATION,
                       bookings,
                       manualBlocks,
                       excludeBookingId
@@ -1159,20 +846,6 @@ export const BookingPage: React.FC = () => {
                   })}
                 </div>
 
-                {effectiveDuration > 30 && (
-                  <div className="flex items-center gap-2 rounded-2xl bg-[var(--bg-subtle)] px-4 py-3 text-xs text-[var(--text-secondary)]">
-                    <Clock className="h-4 w-4 shrink-0 text-[var(--accent-text)]" strokeWidth={1.6} />
-                    <span>
-                      {UI_TEXT.booking.durationHint[language]}{' '}
-                      <strong className="text-[var(--text-primary)]">
-                        {effectiveDuration} {UI_TEXT.minUnit[language]}
-                      </strong>{' '}
-                      ({Math.ceil(effectiveDuration / 30)}{' '}
-                      {language === 'ar' ? 'فترات متتالية' : 'consecutive slots'}).
-                    </span>
-                  </div>
-                )}
-
                 {/* High-contrast Status Legend */}
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 rounded-2xl bg-[var(--bg-subtle)] px-4 py-3.5 text-xs">
                   <span className="inline-flex items-center gap-2 font-medium text-[var(--text-primary)]">
@@ -1193,12 +866,6 @@ export const BookingPage: React.FC = () => {
                     <span className="slot-break-pattern h-3.5 w-3.5 rounded ring-1 ring-[var(--text-muted)]/35" />
                     {UI_TEXT.booking.legendBreak[language]}
                   </span>
-                  {effectiveDuration > 30 && (
-                    <span className="inline-flex items-center gap-2 text-[var(--text-secondary)]">
-                      <span className="h-3.5 w-3.5 rounded border border-dashed border-amber-500/70" />
-                      {UI_TEXT.booking.legendInsufficient[language]}
-                    </span>
-                  )}
                 </div>
 
                 {barberIsOffSelectedDate ? (
@@ -1235,76 +902,82 @@ export const BookingPage: React.FC = () => {
                       return (
                         <div key={period.key}>
                           <div className="mb-3 flex items-center justify-between">
-                            <span className="flex items-center gap-2 text-sm font-bold text-[var(--text-primary)]">
+                            <span className="inline-flex items-center gap-2 text-sm font-bold text-[var(--text-primary)]">
                               <Icon className="h-4 w-4 text-[var(--accent-text)]" strokeWidth={1.6} />
                               {period.label}
                             </span>
-                            <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[11px] text-[var(--text-secondary)]">
+                            <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[11px] text-[var(--text-muted)]">
                               {openCount} {UI_TEXT.booking.slotsLeft[language]}
                             </span>
                           </div>
 
-                          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 md:grid-cols-5">
+                          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4">
                             {list.map((slot) => {
-                              const isPrimarySelected = bookingDraft.startTime === slot.time;
-                              const isCoveredSpan =
-                                !isPrimarySelected && coveredSelectedSlots.has(slot.time);
-                              const isAvailable = slot.status === 'available';
+                              const isSelected = bookingDraft.startTime === slot.time;
                               const isBooked = slot.status === 'booked';
                               const isBreak = slot.status === 'break';
-                              const isInsufficient = slot.status === 'insufficient';
+                              const clickable = slot.status === 'available';
+
+                              if (isSelected) {
+                                return (
+                                  <button
+                                    key={slot.time}
+                                    type="button"
+                                    onClick={() => updateDraft({ startTime: slot.time })}
+                                    className="cta-primary flex min-h-[52px] flex-col items-center justify-center rounded-2xl px-2 text-sm font-bold text-white"
+                                  >
+                                    {formatTimeDisplay(slot.time, language)}
+                                  </button>
+                                );
+                              }
+
+                              if (isBooked) {
+                                return (
+                                  <button
+                                    key={slot.time}
+                                    type="button"
+                                    disabled
+                                    aria-disabled="true"
+                                    className="flex min-h-[52px] cursor-not-allowed flex-col items-center justify-center rounded-2xl bg-[var(--bg-page)] px-2 opacity-50"
+                                  >
+                                    <span className="text-xs font-medium text-[var(--text-muted)] line-through">
+                                      {formatTimeDisplay(slot.time, language)}
+                                    </span>
+                                    <span className="mt-0.5 rounded-full bg-[var(--bg-elevated)] px-2 py-px text-[10px] font-medium text-[var(--text-muted)]">
+                                      {UI_TEXT.booking.bookedBadge[language]}
+                                    </span>
+                                  </button>
+                                );
+                              }
+
+                              if (isBreak) {
+                                return (
+                                  <button
+                                    key={slot.time}
+                                    type="button"
+                                    disabled
+                                    aria-disabled="true"
+                                    className="slot-break-pattern flex min-h-[52px] cursor-not-allowed flex-col items-center justify-center rounded-2xl px-2 opacity-70"
+                                  >
+                                    <span className="text-xs font-medium text-[var(--text-secondary)]">
+                                      {formatTimeDisplay(slot.time, language)}
+                                    </span>
+                                    <span className="mt-0.5 text-[10px] text-[var(--text-muted)]">
+                                      {UI_TEXT.booking.breakBadge[language]}
+                                    </span>
+                                  </button>
+                                );
+                              }
 
                               return (
                                 <button
                                   key={slot.time}
                                   type="button"
-                                  disabled={!isAvailable}
+                                  disabled={!clickable}
                                   onClick={() => updateDraft({ startTime: slot.time })}
-                                  className={`relative flex min-h-[60px] flex-col items-center justify-center rounded-2xl px-2 py-2.5 text-center ${
-                                    isPrimarySelected
-                                      ? 'bg-[#A92616] text-white'
-                                      : isCoveredSpan
-                                      ? 'bg-[var(--accent-soft)] text-[var(--text-primary)] ring-1 ring-[#A92616]/50'
-                                      : isAvailable
-                                      ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] ring-1 ring-white/10 hover:ring-[var(--text-muted)]'
-                                      : isBreak
-                                      ? 'slot-break-pattern cursor-not-allowed text-[var(--text-muted)] opacity-80'
-                                      : isInsufficient
-                                      ? 'cursor-not-allowed border border-dashed border-amber-500/45 bg-[var(--bg-subtle)] text-[var(--text-muted)] opacity-80'
-                                      : 'cursor-not-allowed bg-[var(--bg-page)] text-[var(--text-muted)] opacity-55'
-                                  }`}
+                                  className="btn-glass flex min-h-[52px] flex-col items-center justify-center rounded-2xl px-2 text-sm font-semibold hover:bg-[var(--accent-soft)]"
                                 >
-                                  <span
-                                    className={`text-xs font-bold tabular-nums sm:text-[13px] ${
-                                      isBooked ? 'line-through' : ''
-                                    }`}
-                                  >
-                                    {formatTimeDisplay(slot.time, language)}
-                                  </span>
-
-                                  {isBooked && (
-                                    <span className="mt-1 rounded-full bg-[var(--bg-elevated)] px-2 py-0.5 text-[10px] font-semibold">
-                                      {UI_TEXT.booking.bookedBadge[language]}
-                                    </span>
-                                  )}
-                                  {isBreak && (
-                                    <span className="mt-1 rounded-full bg-black/25 px-2 py-0.5 text-[10px] font-semibold">
-                                      {UI_TEXT.booking.breakBadge[language]}
-                                    </span>
-                                  )}
-                                  {isInsufficient && (
-                                    <span
-                                      className="mt-1 text-[10px] font-semibold"
-                                      style={{ color: 'var(--status-warn-text)' }}
-                                    >
-                                      {UI_TEXT.booking.insufficientBadge[language]}
-                                    </span>
-                                  )}
-                                  {isCoveredSpan && (
-                                    <span className="mt-0.5 text-[10px] font-semibold text-[var(--accent-text)]">
-                                      {language === 'ar' ? 'ضمن المدة' : 'Included'}
-                                    </span>
-                                  )}
+                                  {formatTimeDisplay(slot.time, language)}
                                 </button>
                               );
                             })}
@@ -1315,7 +988,7 @@ export const BookingPage: React.FC = () => {
                   </div>
                 )}
 
-                {bookingDraft.barberId === 'any' && assignedBarberForSlot && bookingDraft.startTime && (
+                {bookingDraft.barberId === 'any' && assignedBarberForSlot && (
                   <div
                     className="flex items-center gap-3 rounded-2xl p-3.5 text-xs"
                     style={{
@@ -1326,53 +999,52 @@ export const BookingPage: React.FC = () => {
                     <LuxuryImage
                       src={assignedBarberForSlot.avatar}
                       alt={assignedBarberForSlot.name[language]}
-                      width={72}
-                      height={72}
+                      width={64}
+                      height={64}
                       containerClassName="h-9 w-9 rounded-full shrink-0"
                       className="object-cover object-top"
                     />
-                    <div>
-                      <span>{UI_TEXT.booking.autoAssignedNote[language]} </span>
+                    <span>
+                      {UI_TEXT.booking.autoAssignedNote[language]}{' '}
                       <strong>{assignedBarberForSlot.name[language]}</strong>
-                    </div>
+                    </span>
                   </div>
                 )}
 
                 <div className="flex items-center justify-between gap-3 pt-2">
                   <button
                     type="button"
-                    onClick={() => goToStep(2)}
-                    className="inline-flex min-h-[46px] items-center gap-2 rounded-full bg-[var(--bg-elevated)] px-5 text-sm font-semibold text-[var(--text-primary)] hover:opacity-90"
+                    onClick={() => goToStep(1)}
+                    className="btn-glass inline-flex min-h-[46px] items-center gap-2 rounded-full px-5 text-sm font-semibold"
                   >
                     <BackIcon className="h-4 w-4" strokeWidth={1.6} />
                     {UI_TEXT.booking.back[language]}
                   </button>
                   <button
                     type="button"
-                    disabled={!canProceedFromStep(3)}
-                    onClick={() => goToStep(4)}
+                    disabled={!canProceedFromStep(2)}
+                    onClick={() => goToStep(3)}
                     className="cta-primary inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-full px-8 text-sm font-bold disabled:opacity-40 sm:flex-initial"
                   >
-                    {getNextStepCtaLabel(3)}
+                    {getNextStepCtaLabel(2)}
                     <NextIcon className="h-4 w-4" strokeWidth={1.7} />
                   </button>
                 </div>
               </motion.div>
             )}
 
-            {/* STEP 4 */}
-            {bookingDraft.step === 4 && (
+            {/* STEP 3 — CUSTOMER DETAILS & CONFIRM (ZERO PAYMENT, ZERO HAIRCUT NOTES) */}
+            {bookingDraft.step === 3 && (
               <motion.form
-                id="booking-details-form"
-                key="step-4"
-                onSubmit={handleConfirm}
-                noValidate
+                key="step-3"
                 custom={stepDirection}
                 variants={STEP_SLIDE_VARIANTS}
                 initial="enter"
                 animate="center"
                 exit="exit"
                 transition={{ duration: 0.32, ease: [0.77, 0, 0.175, 1] }}
+                onSubmit={handleConfirmSubmit}
+                noValidate
                 className="surface-card space-y-6 rounded-3xl p-5 sm:p-8"
               >
                 <div>
@@ -1380,15 +1052,28 @@ export const BookingPage: React.FC = () => {
                     {UI_TEXT.booking.step4Title[language]}
                   </h2>
                   <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
-                    {UI_TEXT.booking.step4Desc[language]}
+                    {language === 'ar'
+                      ? 'أدخل اسمك ورقم جوالك لتثبيت موعدك وإصدار تذكرة QR مباشرة.'
+                      : 'Enter your name and mobile number to lock your appointment and issue your QR pass.'}
                   </p>
                 </div>
 
-                <div aria-hidden="true" className="hidden">
-                  <label htmlFor="groomer-website-field">Website</label>
+                {/* Honeypot anti-spam field */}
+                <div
+                  aria-hidden="true"
+                  style={{
+                    position: 'absolute',
+                    left: '-9999px',
+                    width: '1px',
+                    height: '1px',
+                    overflow: 'hidden',
+                  }}
+                >
+                  <label htmlFor="tahdeeb-website-field">Website</label>
                   <input
-                    id="groomer-website-field"
+                    id="tahdeeb-website-field"
                     type="text"
+                    name="website"
                     tabIndex={-1}
                     autoComplete="off"
                     value={honeypot}
@@ -1398,40 +1083,39 @@ export const BookingPage: React.FC = () => {
 
                 {formError && (
                   <motion.div
-                    key={`form-err-${shakeSeq}`}
+                    key={`err-${shakeSeq}`}
                     role="alert"
-                    initial={{ opacity: 0, y: -4 }}
-                    animate={{ opacity: 1, y: 0, x: [0, -10, 10, -6, 6, -3, 0] }}
+                    animate={{ x: [0, -10, 10, -6, 6, -3, 0] }}
                     transition={{ duration: 0.36 }}
-                    className="flex items-center gap-2.5 rounded-2xl bg-[var(--accent-soft)] px-4 py-3 text-xs font-medium text-[var(--accent-text)]"
+                    className="flex items-center gap-2.5 rounded-2xl bg-[var(--accent-soft)] px-4 py-3 text-sm font-medium text-[var(--accent-text)]"
                   >
-                    <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={1.6} />
+                    <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={1.7} />
                     <span>{formError}</span>
                   </motion.div>
                 )}
 
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                   <motion.div
-                    key={`field-name-${shakeSeq}`}
-                    animate={
-                      fieldErrors.customerName ? { x: [0, -10, 10, -6, 6, -3, 0] } : { x: 0 }
-                    }
+                    key={`name-${shakeSeq}`}
+                    animate={fieldErrors.customerName ? { x: [0, -10, 10, -6, 6, -3, 0] } : { x: 0 }}
                     transition={{ duration: 0.36 }}
                   >
                     <label
                       htmlFor="booking-name"
-                      className="mb-1.5 block text-xs font-semibold text-[var(--text-secondary)]"
+                      className="mb-2 block text-xs font-semibold text-[var(--text-secondary)]"
                     >
                       {UI_TEXT.header.fullName[language]} *
                     </label>
                     <input
                       id="booking-name"
                       type="text"
+                      required
+                      maxLength={80}
+                      autoComplete="name"
+                      aria-invalid={Boolean(fieldErrors.customerName)}
                       value={bookingDraft.customerName}
                       onFocus={() => setIsInputFocused(true)}
                       onBlur={() => setIsInputFocused(false)}
-                      aria-invalid={Boolean(fieldErrors.customerName)}
-                      aria-describedby={fieldErrors.customerName ? 'err-name' : undefined}
                       onChange={(e) => {
                         updateDraft({ customerName: e.target.value });
                         if (fieldErrors.customerName) {
@@ -1441,27 +1125,25 @@ export const BookingPage: React.FC = () => {
                       placeholder={UI_TEXT.booking.namePlaceholder[language]}
                       className={`h-12 w-full rounded-2xl bg-[var(--bg-input)] px-4 text-base text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none sm:text-sm ${
                         fieldErrors.customerName
-                          ? 'ring-2 ring-[#C42E1B]'
+                          ? 'ring-1 ring-[#C42E1B]'
                           : 'focus:ring-1 focus:ring-[#A92616]'
                       }`}
                     />
                     {fieldErrors.customerName && (
-                      <p id="err-name" role="alert" className="mt-1.5 text-xs text-[var(--accent-text)]">
+                      <p role="alert" className="mt-1.5 text-xs text-[var(--accent-text)]">
                         {fieldErrors.customerName}
                       </p>
                     )}
                   </motion.div>
 
                   <motion.div
-                    key={`field-phone-${shakeSeq}`}
-                    animate={
-                      fieldErrors.customerPhone ? { x: [0, -10, 10, -6, 6, -3, 0] } : { x: 0 }
-                    }
+                    key={`phone-${shakeSeq}`}
+                    animate={fieldErrors.customerPhone ? { x: [0, -10, 10, -6, 6, -3, 0] } : { x: 0 }}
                     transition={{ duration: 0.36 }}
                   >
                     <label
                       htmlFor="booking-phone"
-                      className="mb-1.5 block text-xs font-semibold text-[var(--text-secondary)]"
+                      className="mb-2 block text-xs font-semibold text-[var(--text-secondary)]"
                     >
                       {UI_TEXT.header.phone[language]} *
                     </label>
@@ -1469,11 +1151,13 @@ export const BookingPage: React.FC = () => {
                       id="booking-phone"
                       type="tel"
                       dir="ltr"
+                      required
+                      maxLength={20}
+                      autoComplete="tel"
+                      aria-invalid={Boolean(fieldErrors.customerPhone)}
                       value={bookingDraft.customerPhone}
                       onFocus={() => setIsInputFocused(true)}
                       onBlur={() => setIsInputFocused(false)}
-                      aria-invalid={Boolean(fieldErrors.customerPhone)}
-                      aria-describedby={fieldErrors.customerPhone ? 'err-phone' : undefined}
                       onChange={(e) => {
                         updateDraft({ customerPhone: e.target.value });
                         if (fieldErrors.customerPhone) {
@@ -1483,12 +1167,12 @@ export const BookingPage: React.FC = () => {
                       placeholder={UI_TEXT.booking.phonePlaceholder[language]}
                       className={`h-12 w-full rounded-2xl bg-[var(--bg-input)] px-4 text-base text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none sm:text-sm ${
                         fieldErrors.customerPhone
-                          ? 'ring-2 ring-[#C42E1B]'
+                          ? 'ring-1 ring-[#C42E1B]'
                           : 'focus:ring-1 focus:ring-[#A92616]'
                       }`}
                     />
                     {fieldErrors.customerPhone && (
-                      <p id="err-phone" role="alert" className="mt-1.5 text-xs text-[var(--accent-text)]">
+                      <p role="alert" className="mt-1.5 text-xs text-[var(--accent-text)]">
                         {fieldErrors.customerPhone}
                       </p>
                     )}
@@ -1498,9 +1182,9 @@ export const BookingPage: React.FC = () => {
                 <div>
                   <label
                     htmlFor="booking-notes"
-                    className="mb-1.5 block text-xs font-semibold text-[var(--text-secondary)]"
+                    className="mb-2 block text-xs font-semibold text-[var(--text-secondary)]"
                   >
-                    {UI_TEXT.booking.notesLabel[language]}
+                    {language === 'ar' ? 'ملاحظات إضافية (اختياري)' : 'Additional Notes (Optional)'}
                   </label>
                   <textarea
                     id="booking-notes"
@@ -1510,88 +1194,20 @@ export const BookingPage: React.FC = () => {
                     onFocus={() => setIsInputFocused(true)}
                     onBlur={() => setIsInputFocused(false)}
                     onChange={(e) => updateDraft({ notes: e.target.value })}
-                    placeholder={UI_TEXT.booking.notesPlaceholder[language]}
+                    placeholder={
+                      language === 'ar'
+                        ? 'أي ملاحظة تود إبلاغ الحلاق بها قبل الموعد...'
+                        : 'Any note you would like your barber to know...'
+                    }
                     className="w-full rounded-2xl bg-[var(--bg-input)] p-4 text-base text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:ring-1 focus:ring-[#A92616] sm:text-sm"
                   />
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {UI_TEXT.booking.quickNotes.map((chip, idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() =>
-                          updateDraft({
-                            notes: bookingDraft.notes
-                              ? `${bookingDraft.notes}، ${chip[language]}`
-                              : chip[language],
-                          })
-                        }
-                        className="min-h-[40px] rounded-full bg-[var(--bg-subtle)] px-4 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-                      >
-                        + {chip[language]}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-xs font-semibold text-[var(--text-secondary)]">
-                    {UI_TEXT.booking.paymentLabel[language]}
-                  </label>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    {(
-                      [
-                        {
-                          id: 'shop' as const,
-                          icon: Wallet,
-                          title: UI_TEXT.booking.payAtShop[language],
-                          desc: UI_TEXT.booking.payAtShopDesc[language],
-                        },
-                        {
-                          id: 'online_preview' as const,
-                          icon: CreditCard,
-                          title: UI_TEXT.booking.payOnline[language],
-                          desc: UI_TEXT.booking.payOnlineDesc[language],
-                        },
-                      ] as const
-                    ).map((opt) => {
-                      const active = bookingDraft.paymentMethod === opt.id;
-                      const Icon = opt.icon;
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => updateDraft({ paymentMethod: opt.id })}
-                          className={`flex items-start gap-3 rounded-2xl p-4 text-start ${
-                            active
-                              ? 'bg-[var(--accent-soft)] ring-1 ring-[#A92616]'
-                              : 'bg-[var(--bg-subtle)] hover:bg-[var(--bg-elevated)]'
-                          }`}
-                        >
-                          <Icon
-                            className={`mt-0.5 h-5 w-5 shrink-0 ${
-                              active ? 'text-[var(--accent-text)]' : 'text-[var(--text-muted)]'
-                            }`}
-                            strokeWidth={1.6}
-                          />
-                          <div>
-                            <p className="text-sm font-bold text-[var(--text-primary)]">
-                              {opt.title}
-                            </p>
-                            <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                              {opt.desc}
-                            </p>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
                 </div>
 
                 <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:items-center sm:justify-between">
                   <button
                     type="button"
-                    onClick={() => goToStep(3)}
-                    className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-[var(--bg-elevated)] px-5 text-sm font-semibold text-[var(--text-primary)] hover:opacity-90"
+                    onClick={() => goToStep(2)}
+                    className="btn-glass inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold"
                   >
                     <BackIcon className="h-4 w-4" strokeWidth={1.6} />
                     {UI_TEXT.booking.back[language]}
@@ -1603,7 +1219,9 @@ export const BookingPage: React.FC = () => {
                     <Scissors className="h-4 w-4" strokeWidth={1.7} />
                     {bookingDraft.reschedulingBookingId
                       ? UI_TEXT.booking.confirmRescheduleCta[language]
-                      : UI_TEXT.booking.confirmCta[language]}
+                      : language === 'ar'
+                      ? 'تأكيد الموعد الآن'
+                      : 'Confirm Appointment'}
                   </button>
                 </div>
               </motion.form>
@@ -1619,7 +1237,7 @@ export const BookingPage: React.FC = () => {
         </aside>
       </div>
 
-      {/* Single Unified Grounded Mobile Checkout Bar (hides cleanly while typing) */}
+      {/* Single Unified Grounded Mobile Checkout Bar (no prices!) */}
       <AnimatePresence>
         {!isInputFocused && (
           <motion.div
@@ -1637,45 +1255,42 @@ export const BookingPage: React.FC = () => {
                 aria-expanded={mobileSummaryOpen}
                 className="flex min-h-[48px] min-w-0 flex-1 flex-col justify-center rounded-2xl px-2 text-start"
               >
-                <span className="flex items-center gap-1.5 text-sm font-extrabold tabular-nums text-[var(--text-primary)]">
-                  <span>
-                    {draftTotalPrice} {UI_TEXT.currency[language]}
+                <span className="flex items-center gap-1.5 truncate text-sm font-bold text-[var(--text-primary)]">
+                  <span className="truncate">
+                    {selectedBarber
+                      ? selectedBarber.name[language].split(' ')[0]
+                      : UI_TEXT.booking.anyBarber[language]}
                   </span>
-                  <ChevronUp className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={1.8} />
+                  <ChevronUp className="h-4 w-4 shrink-0 text-[var(--text-muted)]" strokeWidth={1.8} />
                 </span>
                 <span className="truncate text-[11px] text-[var(--text-secondary)]">
-                  {draftServices.length > 0
-                    ? `${draftTotalDuration} ${UI_TEXT.minUnit[language]}${
-                        bookingDraft.startTime
-                          ? ` • ${formatTimeDisplay(bookingDraft.startTime, language)}`
-                          : ''
-                      }`
-                    : UI_TEXT.booking.summaryTitle[language]}
+                  {bookingDraft.startTime
+                    ? `${formatTimeDisplay(bookingDraft.startTime, language)}`
+                    : formatDisplayDate(bookingDraft.date, language)}
                 </span>
               </button>
 
-              {bookingDraft.step < 4 ? (
+              {bookingDraft.step < 3 ? (
                 <button
                   type="button"
                   disabled={!canProceedFromStep(bookingDraft.step)}
-                  onClick={() => goToStep((bookingDraft.step + 1) as 1 | 2 | 3 | 4)}
+                  onClick={() => goToStep((bookingDraft.step + 1) as 1 | 2 | 3)}
                   className="cta-primary inline-flex min-h-[48px] shrink-0 items-center justify-center gap-2 rounded-full px-5 text-xs font-bold disabled:opacity-40 sm:px-6 sm:text-sm"
                 >
-                  <span>{getNextStepCtaLabel(bookingDraft.step as 1 | 2 | 3)}</span>
+                  <span>{getNextStepCtaLabel(bookingDraft.step as 1 | 2)}</span>
                   <NextIcon className="h-4 w-4" strokeWidth={1.8} />
                 </button>
               ) : (
                 <button
-                  type="submit"
-                  form="booking-details-form"
+                  type="button"
+                  onClick={() => {
+                    const fakeEvent = { preventDefault: () => {} } as React.FormEvent;
+                    handleConfirmSubmit(fakeEvent);
+                  }}
                   className="cta-primary inline-flex min-h-[48px] shrink-0 items-center justify-center gap-2 rounded-full px-6 text-sm font-bold"
                 >
                   <Scissors className="h-4 w-4" strokeWidth={1.7} />
-                  <span>
-                    {bookingDraft.reschedulingBookingId
-                      ? UI_TEXT.booking.confirmRescheduleCta[language]
-                      : UI_TEXT.booking.confirmCta[language]}
-                  </span>
+                  {language === 'ar' ? 'تأكيد الموعد' : 'Confirm'}
                 </button>
               )}
             </div>
@@ -1683,7 +1298,7 @@ export const BookingPage: React.FC = () => {
         )}
       </AnimatePresence>
 
-      {/* True Opaque Full-Backdrop Mobile Summary Bottom Sheet */}
+      {/* Mobile Summary Bottom Sheet */}
       <AnimatePresence>
         {mobileSummaryOpen && (
           <div className="fixed inset-0 z-[85] flex items-end lg:hidden" role="dialog" aria-modal="true">
@@ -1693,7 +1308,7 @@ export const BookingPage: React.FC = () => {
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
               onClick={() => setMobileSummaryOpen(false)}
-              className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+              className="absolute inset-0 bg-black/65 backdrop-blur-sm"
             />
             <motion.div
               style={{ y: sheetY }}
@@ -1702,36 +1317,20 @@ export const BookingPage: React.FC = () => {
               exit={{ y: '100%' }}
               transition={{ duration: 0.3, ease: [0.32, 0.72, 0, 1] }}
               drag="y"
-              dragControls={dragControls}
+              dragControls={sheetDragControls}
               dragListener={false}
-              dragConstraints={{ top: 0, bottom: 320 }}
-              dragElastic={{ top: 0.05, bottom: 0.45 }}
+              dragConstraints={{ top: 0, bottom: 260 }}
+              dragElastic={{ top: 0.04, bottom: 0.45 }}
               onDragEnd={handleSheetDragEnd}
-              className="relative z-10 flex max-h-[84vh] w-full flex-col rounded-t-3xl bg-[var(--bg-surface)] pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl"
+              className="relative z-10 w-full rounded-t-3xl bg-[var(--bg-surface)] px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2 shadow-2xl"
             >
               <div
-                onPointerDown={(e) => dragControls.start(e)}
-                className="flex shrink-0 cursor-grab touch-none justify-center pt-3 pb-2"
+                onPointerDown={(e) => sheetDragControls.start(e)}
+                className="flex cursor-grab touch-none justify-center py-2"
               >
                 <span className="h-1 w-10 rounded-full bg-[var(--text-muted)]/45" />
               </div>
-
-              <div className="flex-1 overflow-y-auto overscroll-contain px-5 pb-5">
-                {renderSummaryBody()}
-              </div>
-
-              <div
-                className="shrink-0 bg-[var(--bg-surface)] px-5 pt-3 pb-2"
-                style={{ borderTop: '1px solid var(--divider)' }}
-              >
-                <button
-                  type="button"
-                  onClick={() => setMobileSummaryOpen(false)}
-                  className="cta-primary min-h-[46px] w-full rounded-full text-sm font-bold"
-                >
-                  {language === 'ar' ? 'إغلاق الملخص' : 'Close Summary'}
-                </button>
-              </div>
+              {renderSummaryBody()}
             </motion.div>
           </div>
         )}
