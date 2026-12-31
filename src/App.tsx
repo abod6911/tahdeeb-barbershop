@@ -100,7 +100,7 @@ const AppShell: React.FC = () => {
       <Navbar hideBrandMark={introActive} />
       <SwipeBackHandler />
 
-      <main data-swipe-back-surface="true" className="w-full flex-1 will-change-transform">
+      <main data-swipe-back-surface="true" className="w-full flex-1">
         <motion.div
           key={activeTab}
           initial={{ opacity: 0, y: 6 }}

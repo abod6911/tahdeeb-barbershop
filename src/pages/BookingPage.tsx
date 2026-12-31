@@ -1087,13 +1087,24 @@ export const BookingPage: React.FC = () => {
                   {(() => {
                     const earliest = liveSlots.find((s) => s.status === 'available');
                     if (!earliest) return null;
+                    const isPicked = bookingDraft.startTime === earliest.time;
                     return (
                       <button
                         type="button"
-                        onClick={() => updateDraft({ startTime: earliest.time })}
-                        className="btn-brass inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full px-4 text-xs font-bold"
+                        onClick={() => {
+                          updateDraft({ startTime: earliest.time });
+                        }}
+                        className={`inline-flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-full px-4 text-xs font-bold ${
+                          isPicked
+                            ? 'cta-primary'
+                            : 'btn-brass'
+                        }`}
                       >
-                        <Sparkles className="h-3.5 w-3.5" strokeWidth={1.7} />
+                        {isPicked ? (
+                          <Check className="h-3.5 w-3.5" strokeWidth={2.2} />
+                        ) : (
+                          <Sparkles className="h-3.5 w-3.5" strokeWidth={1.7} />
+                        )}
                         {language === 'ar' ? 'أقرب وقت متاح:' : 'Earliest:'}{' '}
                         <span className="tabular-nums">
                           {formatTimeDisplay(earliest.time, language)}

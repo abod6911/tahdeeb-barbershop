@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AnimatePresence,
   animate,
@@ -71,7 +72,9 @@ export const BarberProfileModal: React.FC<BarberProfileModalProps> = ({ barber, 
     }
   };
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <AnimatePresence>
       <div
         className="fixed inset-0 z-[85] flex items-end justify-center p-0 sm:items-center sm:p-4"
@@ -332,6 +335,7 @@ export const BarberProfileModal: React.FC<BarberProfileModalProps> = ({ barber, 
           onClose={() => setViewerIndex(null)}
         />
       </div>
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 };

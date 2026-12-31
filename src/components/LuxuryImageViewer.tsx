@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AnimatePresence,
   animate,
@@ -121,7 +122,9 @@ export const LuxuryImageViewer: React.FC<LuxuryImageViewerProps> = ({
 
   const active = images[index];
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <AnimatePresence>
       {open && active && (
         <div
@@ -313,6 +316,7 @@ export const LuxuryImageViewer: React.FC<LuxuryImageViewerProps> = ({
           </motion.div>
         </div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 };
