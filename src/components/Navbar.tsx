@@ -8,7 +8,6 @@ import {
   ChevronLeft,
   ChevronRight,
   FileText,
-  Globe,
   Moon,
   Phone,
   RotateCcw,
@@ -936,18 +935,52 @@ export const Navbar: React.FC<NavbarProps> = ({
               </Tooltip>
             </div>
 
-            {/* Language Switcher */}
+            {/* Luxury Segmented Bilingual Language Switcher (ع | EN) */}
             <Tooltip label={language === 'ar' ? 'Switch to English' : 'التبديل للعربية'}>
               <button
                 type="button"
+                dir="ltr"
                 onClick={toggleLanguage}
-                className="flex h-11 items-center gap-1.5 rounded-full bg-[var(--bg-surface)] px-3.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] lg:h-10"
+                className="relative inline-flex h-11 w-[78px] shrink-0 items-center rounded-full bg-[var(--bg-surface)] p-[3px] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] ring-1 ring-[var(--divider)] lg:h-10"
                 aria-label={
                   language === 'ar' ? 'التبديل إلى اللغة الإنجليزية' : 'Switch language to Arabic'
                 }
               >
-                <Globe className="h-4 w-4 text-[var(--text-secondary)]" strokeWidth={1.6} />
-                <span dir="ltr">{language === 'ar' ? 'EN' : 'AR'}</span>
+                <motion.span
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute top-[3px] bottom-[3px] left-[3px] w-[calc(50%-3px)] rounded-full ${
+                    theme === 'dark'
+                      ? 'bg-gradient-to-b from-[#2A241B] to-[#1D1913] shadow-[inset_0_1px_0_rgba(242,223,175,0.22),0_4px_12px_-4px_rgba(0,0,0,0.65)] ring-1 ring-[#C5A059]/40'
+                      : 'bg-gradient-to-b from-[#FFFFFF] to-[#F3EDE1] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_3px_10px_-3px_rgba(20,20,23,0.18)] ring-1 ring-[#9A7432]/35'
+                  }`}
+                  initial={false}
+                  animate={{ x: language === 'ar' ? '0%' : '100%' }}
+                  transition={{ type: 'spring', stiffness: 280, damping: 26, mass: 0.9 }}
+                />
+                <span className="relative z-10 grid w-full grid-cols-2 items-center text-center">
+                  <span
+                    className={`font-tahdeeb-arabic text-[14px] font-bold leading-none transition-colors duration-200 ${
+                      language === 'ar'
+                        ? theme === 'dark'
+                          ? 'text-[#F2DFAF]'
+                          : 'text-[#6E4F18]'
+                        : 'text-[var(--text-muted)]'
+                    }`}
+                  >
+                    ع
+                  </span>
+                  <span
+                    className={`font-display text-[11px] font-bold leading-none tracking-[0.06em] transition-colors duration-200 ${
+                      language === 'en'
+                        ? theme === 'dark'
+                          ? 'text-[#F2DFAF]'
+                          : 'text-[#6E4F18]'
+                        : 'text-[var(--text-muted)]'
+                    }`}
+                  >
+                    EN
+                  </span>
+                </span>
               </button>
             </Tooltip>
 

@@ -13,6 +13,7 @@ import {
   prefersReducedMotion,
   shouldPlayIntro,
 } from './components/common/CinematicLogoIntro';
+import { LanguageTransitionOverlay } from './components/common/LanguageTransitionOverlay';
 import { HomePage } from './pages/HomePage';
 import { usePageMeta } from './hooks/usePageMeta';
 
@@ -54,7 +55,7 @@ const PageFallback: React.FC = () => (
 );
 
 const AppShell: React.FC = () => {
-  const { activeTab, lastConfirmedBooking, language, toastMessage } = useBooking();
+  const { activeTab, lastConfirmedBooking, language, langTransition, toastMessage } = useBooking();
   // Synchronous check avoids any flash of main UI before #080706 intro mounts
   const [introActive, setIntroActive] = useState<boolean>(() => shouldPlayIntro());
   const [introRevealStage, setIntroRevealStage] = useState<'covered' | 'settling' | 'idle'>(() =>
@@ -78,21 +79,48 @@ const AppShell: React.FC = () => {
     setIntroRevealStage('idle');
   }, []);
 
-  const mainRevealStyle: React.CSSProperties | undefined =
-    introRevealStage === 'covered'
-      ? {
-          transform: 'scale(1.025)',
-          transformOrigin: '50% 24vh',
-          willChange: 'transform',
-        }
-      : introRevealStage === 'settling'
-        ? {
-            transform: 'scale(1)',
-            transformOrigin: '50% 24vh',
-            willChange: 'transform',
-            transition: 'transform 520ms cubic-bezier(0.22, 1, 0.36, 1)',
-          }
-        : undefined;
+  const mainRevealStyle: React.CSSProperties | undefined = (() => {
+    if (introRevealStage === 'covered') {
+      return {
+        transform: 'scale(1.025)',
+        transformOrigin: '50% 24vh',
+        willChange: 'transform',
+      };
+    }
+    if (introRevealStage === 'settling') {
+      return {
+        transform: 'scale(1)',
+        transformOrigin: '50% 24vh',
+        willChange: 'transform',
+        transition: 'transform 520ms cubic-bezier(0.22, 1, 0.36, 1)',
+      };
+    }
+    if (langTransition.phase === 'leaving') {
+      return {
+        opacity: 0.25,
+        transform: `translate3d(${langTransition.direction * -14}px, 0, 0) scale(0.992)`,
+        transition: 'transform 240ms cubic-bezier(0.32, 0.72, 0, 1), opacity 220ms ease',
+        willChange: 'transform, opacity',
+      };
+    }
+    if (langTransition.phase === 'swapped') {
+      return {
+        opacity: 0,
+        transform: `translate3d(${langTransition.direction * 16}px, 0, 0) scale(0.992)`,
+        transition: 'none',
+        willChange: 'transform, opacity',
+      };
+    }
+    if (langTransition.phase === 'entering') {
+      return {
+        opacity: 1,
+        transform: 'translate3d(0, 0, 0) scale(1)',
+        transition: 'transform 360ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms ease',
+        willChange: 'transform, opacity',
+      };
+    }
+    return undefined;
+  })();
 
   usePageMeta(activeTab, language);
 
@@ -133,6 +161,8 @@ const AppShell: React.FC = () => {
       )}
 
       <Navbar hideBrandMark={introActive} onOverlayLockChange={setOverlayLocked} />
+
+      <LanguageTransitionOverlay />
 
       <div
         ref={bgWrapperRef}

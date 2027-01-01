@@ -114,8 +114,15 @@ export interface ConfirmResult {
   booking?: Booking;
 }
 
+export interface LanguageTransitionState {
+  phase: 'idle' | 'leaving' | 'swapped' | 'entering';
+  targetLang: Language;
+  direction: 1 | -1;
+}
+
 interface BookingContextValue {
   language: Language;
+  langTransition: LanguageTransitionState;
   dir: 'rtl' | 'ltr';
   theme: ThemeMode;
   activeTab: AppTab;
@@ -179,6 +186,11 @@ const BookingContext = createContext<BookingContextValue | null>(null);
 export const BookingProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [initial] = useState<PersistedState>(() => loadPersistedState());
   const [language, setLanguageState] = useState<Language>(initial.language);
+  const [langTransition, setLangTransition] = useState<LanguageTransitionState>({
+    phase: 'idle',
+    targetLang: initial.language,
+    direction: 1,
+  });
   const [theme, setThemeState] = useState<ThemeMode>(initial.theme);
   const [selectedBranchId, setSelectedBranchId] = useState<string>(initial.selectedBranchId);
   const [bookings, setBookings] = useState<Booking[]>(initial.bookings);
@@ -203,7 +215,20 @@ export const BookingProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const activeThemeTransitionRef = useRef<{ skipTransition?: () => void } | null>(null);
   const fallbackOverlayRef = useRef<HTMLDivElement | null>(null);
   const themeSeqRef = useRef(0);
+  const languageRef = useRef<Language>(language);
+  languageRef.current = language;
+  const langTransitionRef = useRef<LanguageTransitionState>(langTransition);
+  langTransitionRef.current = langTransition;
+  const langSeqRef = useRef(0);
+  const langTimersRef = useRef<number[]>([]);
   const canGoBack = activeTab !== 'home' || handlerCount > 0;
+
+  useEffect(() => {
+    return () => {
+      langTimersRef.current.forEach((id) => window.clearTimeout(id));
+      langTimersRef.current = [];
+    };
+  }, []);
 
   const dir: 'rtl' | 'ltr' = language === 'ar' ? 'rtl' : 'ltr';
 
@@ -308,11 +333,63 @@ export const BookingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [draftServices]
   );
 
-  const setLanguage = useCallback((lang: Language) => setLanguageState(lang), []);
-  const toggleLanguage = useCallback(
-    () => setLanguageState((prev) => (prev === 'ar' ? 'en' : 'ar')),
-    []
-  );
+  const setLanguage = useCallback((next: Language) => {
+    const currentPhase = langTransitionRef.current.phase;
+    if (currentPhase === 'idle' && next === languageRef.current) return;
+    if (currentPhase !== 'idle' && next === langTransitionRef.current.targetLang) return;
+
+    langTimersRef.current.forEach((id) => window.clearTimeout(id));
+    langTimersRef.current = [];
+    const seq = ++langSeqRef.current;
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    if (prefersReduced) {
+      document.documentElement.lang = next;
+      document.documentElement.dir = next === 'ar' ? 'rtl' : 'ltr';
+      setLanguageState(next);
+      setLangTransition({ phase: 'idle', targetLang: next, direction: 1 });
+      return;
+    }
+
+    const direction: 1 | -1 = next === 'en' ? 1 : -1;
+    setLangTransition({ phase: 'leaving', targetLang: next, direction });
+
+    langTimersRef.current.push(
+      window.setTimeout(() => {
+        if (langSeqRef.current !== seq) return;
+        document.documentElement.lang = next;
+        document.documentElement.dir = next === 'ar' ? 'rtl' : 'ltr';
+        setLanguageState(next);
+        setLangTransition({ phase: 'swapped', targetLang: next, direction });
+      }, 250)
+    );
+
+    langTimersRef.current.push(
+      window.setTimeout(() => {
+        if (langSeqRef.current !== seq) return;
+        setLangTransition({ phase: 'entering', targetLang: next, direction });
+      }, 420)
+    );
+
+    langTimersRef.current.push(
+      window.setTimeout(() => {
+        if (langSeqRef.current !== seq) return;
+        setLangTransition({ phase: 'idle', targetLang: next, direction: 1 });
+        langTimersRef.current = [];
+      }, 790)
+    );
+  }, []);
+
+  const toggleLanguage = useCallback(() => {
+    const baseLang =
+      langTransitionRef.current.phase !== 'idle'
+        ? langTransitionRef.current.targetLang
+        : languageRef.current;
+    setLanguage(baseLang === 'ar' ? 'en' : 'ar');
+  }, [setLanguage]);
 
   // Silky unhurried 720ms radial circular theme wave expanding directly from the pressed point
   const setTheme = useCallback((next: ThemeMode, origin?: { x: number; y: number }) => {
@@ -952,6 +1029,7 @@ export const BookingProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const value: BookingContextValue = {
     language,
+    langTransition,
     dir,
     theme,
     activeTab,
