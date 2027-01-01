@@ -56,9 +56,8 @@ const PageFallback: React.FC = () => (
 
 const AppShell: React.FC = () => {
   const { activeTab, lastConfirmedBooking, language, langTransition, toastMessage } = useBooking();
-  // Synchronous check avoids any flash of main UI before #060504 intro mounts
+  // Synchronous check avoids any flash of main UI before #080706 intro mounts
   const [introActive, setIntroActive] = useState<boolean>(() => shouldPlayIntro());
-  const [headerMarkHidden, setHeaderMarkHidden] = useState<boolean>(() => shouldPlayIntro());
   const [introRevealStage, setIntroRevealStage] = useState<'covered' | 'settling' | 'idle'>(() =>
     shouldPlayIntro() && !prefersReducedMotion() ? 'covered' : 'idle'
   );
@@ -71,16 +70,11 @@ const AppShell: React.FC = () => {
     el.inert = overlayLocked;
   }, [overlayLocked]);
 
-  const handleIntroMarkReveal = useCallback(() => {
-    setHeaderMarkHidden(false);
-  }, []);
-
   const handleIntroRevealStart = useCallback(() => {
     setIntroRevealStage((prev) => (prev === 'idle' ? 'idle' : 'settling'));
   }, []);
 
   const handleIntroComplete = useCallback(() => {
-    setHeaderMarkHidden(false);
     setIntroActive(false);
     setIntroRevealStage('idle');
   }, []);
@@ -88,7 +82,7 @@ const AppShell: React.FC = () => {
   const mainRevealStyle: React.CSSProperties | undefined = (() => {
     if (introRevealStage === 'covered') {
       return {
-        transform: 'scale(1.03)',
+        transform: 'scale(1.025)',
         transformOrigin: '50% 24vh',
         willChange: 'transform',
       };
@@ -98,7 +92,7 @@ const AppShell: React.FC = () => {
         transform: 'scale(1)',
         transformOrigin: '50% 24vh',
         willChange: 'transform',
-        transition: 'transform 680ms cubic-bezier(0.22, 1, 0.36, 1)',
+        transition: 'transform 520ms cubic-bezier(0.22, 1, 0.36, 1)',
       };
     }
     if (langTransition.phase === 'leaving') {
@@ -161,13 +155,12 @@ const AppShell: React.FC = () => {
     <div className="app-atmosphere flex min-h-screen w-full flex-col bg-[var(--bg-page)] text-[var(--text-primary)]">
       {introActive && (
         <CinematicLogoIntro
-          onMarkReveal={handleIntroMarkReveal}
           onRevealStart={handleIntroRevealStart}
           onComplete={handleIntroComplete}
         />
       )}
 
-      <Navbar hideBrandMark={headerMarkHidden} onOverlayLockChange={setOverlayLocked} />
+      <Navbar hideBrandMark={introActive} onOverlayLockChange={setOverlayLocked} />
 
       <LanguageTransitionOverlay />
 
