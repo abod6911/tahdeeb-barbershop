@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import {
   AppNotification,
   AppTab,
@@ -142,7 +143,8 @@ interface BookingContextValue {
 
   setLanguage: (lang: Language) => void;
   toggleLanguage: () => void;
-  toggleTheme: () => void;
+  setTheme: (next: ThemeMode, origin?: { x: number; y: number }) => void;
+  toggleTheme: (origin?: { x: number; y: number }) => void;
   setBranch: (branchId: string) => void;
   navigateTo: (tab: Exclude<AppTab, 'not-found'>) => void;
   goBack: () => boolean;
@@ -309,21 +311,119 @@ export const BookingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     []
   );
 
-  // Instant Theme Switching: temporarily disable all transitions for the switch frame
-  const toggleTheme = useCallback(() => {
+  // Silky unhurried radial circular theme wave expanding directly from the clicked button
+  const setTheme = useCallback((next: ThemeMode, origin?: { x: number; y: number }) => {
     const root = document.documentElement;
-    root.classList.add('theme-switching');
-    const next: ThemeMode = root.dataset.theme === 'light' ? 'dark' : 'light';
-    root.dataset.theme = next;
-    setThemeState(next);
-    // Force style recalculation so the switch renders instantaneously
-    void root.offsetHeight;
-    window.requestAnimationFrame(() => {
+    if (root.dataset.theme === next) return;
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    if (prefersReduced) {
+      root.classList.add('theme-switching');
+      root.dataset.theme = next;
+      setThemeState(next);
+      void root.offsetHeight;
       window.requestAnimationFrame(() => {
-        root.classList.remove('theme-switching');
+        window.requestAnimationFrame(() => {
+          root.classList.remove('theme-switching');
+        });
       });
-    });
+      return;
+    }
+
+    const x = origin ? origin.x : window.innerWidth / 2;
+    const y = origin ? origin.y : window.innerHeight / 2;
+    const endRadius = Math.hypot(
+      Math.max(x, window.innerWidth - x),
+      Math.max(y, window.innerHeight - y)
+    );
+
+    const docAny = document as Document & {
+      startViewTransition?: (cb: () => void) => {
+        ready: Promise<void>;
+        finished: Promise<void>;
+      };
+    };
+
+    if (typeof docAny.startViewTransition === 'function') {
+      root.classList.add('theme-transitioning');
+      try {
+        const transition = docAny.startViewTransition(() => {
+          flushSync(() => {
+            root.dataset.theme = next;
+            setThemeState(next);
+          });
+        });
+
+        transition.ready
+          .then(() => {
+            document.documentElement.animate(
+              {
+                clipPath: [
+                  `circle(0px at ${x}px ${y}px)`,
+                  `circle(${endRadius}px at ${x}px ${y}px)`,
+                ],
+              },
+              {
+                duration: 680,
+                easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                pseudoElement: '::view-transition-new(root)',
+              }
+            );
+          })
+          .catch(() => {
+            // Safe fallback if view transition is interrupted
+          });
+
+        transition.finished.finally(() => {
+          root.classList.remove('theme-transitioning');
+        });
+        return;
+      } catch {
+        root.classList.remove('theme-transitioning');
+      }
+    }
+
+    // Fallback circular clip-path wave overlay for browsers without View Transitions API
+    const overlay = document.createElement('div');
+    overlay.setAttribute('aria-hidden', 'true');
+    overlay.style.position = 'fixed';
+    overlay.style.inset = '0';
+    overlay.style.zIndex = '9999';
+    overlay.style.pointerEvents = 'none';
+    overlay.style.backgroundColor = next === 'dark' ? '#0B0B0D' : '#F6F4F0';
+    overlay.style.clipPath = `circle(0px at ${x}px ${y}px)`;
+    document.body.appendChild(overlay);
+
+    const expand = overlay.animate(
+      [
+        { clipPath: `circle(0px at ${x}px ${y}px)` },
+        { clipPath: `circle(${endRadius}px at ${x}px ${y}px)` },
+      ],
+      { duration: 520, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
+    );
+
+    expand.onfinish = () => {
+      root.dataset.theme = next;
+      setThemeState(next);
+      const fade = overlay.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: 240,
+        easing: 'cubic-bezier(0.32, 0.72, 0, 1)',
+        fill: 'forwards',
+      });
+      fade.onfinish = () => overlay.remove();
+    };
   }, []);
+
+  const toggleTheme = useCallback(
+    (origin?: { x: number; y: number }) => {
+      const next: ThemeMode = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+      setTheme(next, origin);
+    },
+    [setTheme]
+  );
 
   const setBranch = useCallback((branchId: string) => {
     if (BRANCHES.some((b) => b.id === branchId)) {
@@ -841,6 +941,7 @@ export const BookingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     canGoBack,
     setLanguage,
     toggleLanguage,
+    setTheme,
     toggleTheme,
     setBranch,
     navigateTo,

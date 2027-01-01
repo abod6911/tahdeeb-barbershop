@@ -95,13 +95,26 @@ html[data-theme="light"] {
   color-scheme: light;
 }
 
-/* Instant Theme Switching — prevents transition glitches during toggle */
+/* Instant Theme Switching — fallback when reduced motion is enabled */
 .theme-switching,
 .theme-switching *,
 .theme-switching *::before,
 .theme-switching *::after {
   transition: none !important;
   animation: none !important;
+}
+
+/* Radial Circular View Transition Wave for Dark / Light Mode */
+html.theme-transitioning::view-transition-old(root),
+html.theme-transitioning::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html.theme-transitioning::view-transition-old(root) {
+  z-index: 1;
+}
+html.theme-transitioning::view-transition-new(root) {
+  z-index: 9999;
 }
 
 @layer base {

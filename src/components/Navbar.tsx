@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, animate, motion, PanInfo, useDragControls, useMotionValue } from 'framer-motion';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   Bell,
   CalendarCheck,
@@ -9,9 +10,11 @@ import {
   FileText,
   Globe,
   Moon,
+  Phone,
   RotateCcw,
   Scissors,
   ShieldCheck,
+  Sparkles,
   Sun,
   User,
   X,
@@ -33,6 +36,27 @@ const DESKTOP_NAV: {
   { id: 'bookings', labelKey: 'bookings' },
 ];
 
+interface PopoverAnchor {
+  top: number;
+  left: number;
+  width: number;
+  originX: number;
+  maxHeight: number;
+}
+
+const DEFAULT_ANCHOR: PopoverAnchor = {
+  top: 72,
+  left: 16,
+  width: 340,
+  originX: 48,
+  maxHeight: 600,
+};
+
+function getButtonCenter(el: HTMLElement): { x: number; y: number } {
+  const r = el.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+}
+
 export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = false }) => {
   const {
     language,
@@ -44,6 +68,7 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
     registerBackHandler,
     navigateTo,
     toggleLanguage,
+    setTheme,
     toggleTheme,
     notifications,
     unreadCount,
@@ -54,6 +79,8 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
     resetDemoData,
   } = useBooking();
 
+  const prefersReduced = useReducedMotion();
+
   const [notifOpen, setNotifOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
@@ -62,18 +89,69 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
   const [profileErr, setProfileErr] = useState<{ name?: string; phone?: string }>({});
   const [shakeKey, setShakeKey] = useState(0);
 
-  const notifRef = useRef<HTMLDivElement>(null);
-  const accountRef = useRef<HTMLDivElement>(null);
+  const [accountAnchor, setAccountAnchor] = useState<PopoverAnchor>(DEFAULT_ANCHOR);
+  const [notifAnchor, setNotifAnchor] = useState<PopoverAnchor>(DEFAULT_ANCHOR);
 
-  const notifY = useMotionValue(0);
-  const notifDrag = useDragControls();
-  const accountY = useMotionValue(0);
-  const accountDrag = useDragControls();
+  const notifBtnRef = useRef<HTMLButtonElement>(null);
+  const accountBtnRef = useRef<HTMLButtonElement>(null);
 
-  // Register back handlers for open sheets/popovers
+  const computeAnchor = useCallback(
+    (btnEl: HTMLElement | null, desiredWidth: number): PopoverAnchor => {
+      if (!btnEl || typeof window === 'undefined') return DEFAULT_ANCHOR;
+      const rect = btnEl.getBoundingClientRect();
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const margin = 12;
+      const width = Math.min(desiredWidth, vw - margin * 2);
+
+      const left =
+        dir === 'rtl'
+          ? Math.max(margin, Math.min(rect.left, vw - width - margin))
+          : Math.max(margin, Math.min(rect.right - width, vw - width - margin));
+
+      const top = Math.min(rect.bottom + 10, Math.max(margin, vh - 220));
+      const btnCenterX = rect.left + rect.width / 2;
+      const originX = Math.max(20, Math.min(width - 20, btnCenterX - left));
+      const maxHeight = Math.max(260, vh - top - 14);
+
+      return { top, left, width, originX, maxHeight };
+    },
+    [dir]
+  );
+
+  useEffect(() => {
+    setEditName(userProfile.name);
+    setEditPhone(userProfile.phone);
+  }, [userProfile]);
+
+  // Keep anchor locked on viewport resize
+  useEffect(() => {
+    if (!accountOpen && !notifOpen) return;
+    const onResize = () => {
+      if (accountOpen) setAccountAnchor(computeAnchor(accountBtnRef.current, 356));
+      if (notifOpen) setNotifAnchor(computeAnchor(notifBtnRef.current, 344));
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [accountOpen, notifOpen, computeAnchor]);
+
+  // Escape key closes open popover cleanly
+  useEffect(() => {
+    if (!accountOpen && !notifOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setAccountOpen(false);
+        setNotifOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [accountOpen, notifOpen]);
+
+  // Register unified back handlers for swipe-back / header back button
   useEffect(() => {
     if (!notifOpen) return;
-    return registerBackHandler('navbar-notif-sheet', () => {
+    return registerBackHandler('navbar-notif-popover', () => {
       setNotifOpen(false);
       return true;
     });
@@ -81,60 +159,31 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
 
   useEffect(() => {
     if (!accountOpen) return;
-    return registerBackHandler('navbar-account-sheet', () => {
+    return registerBackHandler('navbar-account-popover', () => {
       setAccountOpen(false);
       return true;
     });
   }, [accountOpen, registerBackHandler]);
 
-  const handleSheetDragEnd = (
-    mv: typeof notifY,
-    close: () => void,
-    info: PanInfo
-  ) => {
-    const velocity = mv.getVelocity();
-    if (info.offset.y > 110 || velocity > 460) {
-      animate(mv, 560, { type: 'spring', duration: 0.4, bounce: 0, velocity });
-      window.setTimeout(() => {
-        mv.set(0);
-        close();
-      }, 150);
-    } else {
-      animate(mv, 0, { type: 'spring', stiffness: 360, damping: 32, velocity });
+  const handleToggleNotif = () => {
+    if (notifOpen) {
+      setNotifOpen(false);
+      return;
     }
+    setNotifAnchor(computeAnchor(notifBtnRef.current, 344));
+    setAccountOpen(false);
+    setNotifOpen(true);
   };
 
-  useEffect(() => {
-    setEditName(userProfile.name);
-    setEditPhone(userProfile.phone);
-  }, [userProfile]);
-
-  // Close desktop popovers on outside click
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (window.innerWidth < 640) return;
-      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
-        setNotifOpen(false);
-      }
-      if (accountRef.current && !accountRef.current.contains(e.target as Node)) {
-        setAccountOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  // Lock body scroll on mobile while a bottom sheet is open
-  useEffect(() => {
-    const isMobile = window.innerWidth < 640;
-    if (isMobile && (notifOpen || accountOpen)) {
-      const prev = document.body.style.overflow;
-      document.body.style.overflow = 'hidden';
-      return () => {
-        document.body.style.overflow = prev;
-      };
+  const handleToggleAccount = () => {
+    if (accountOpen) {
+      setAccountOpen(false);
+      return;
     }
-  }, [notifOpen, accountOpen]);
+    setAccountAnchor(computeAnchor(accountBtnRef.current, 356));
+    setNotifOpen(false);
+    setAccountOpen(true);
+  };
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
@@ -149,23 +198,44 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
     setAccountOpen(false);
   };
 
-  const renderNotificationsContent = () => (
-    <>
+  const ForwardChevron = dir === 'rtl' ? ChevronLeft : ChevronRight;
+
+  const panelOpenTransition = prefersReduced
+    ? { duration: 0.15 }
+    : { duration: 0.52, ease: [0.22, 1, 0.36, 1] as const };
+
+  const panelCloseTransition = prefersReduced
+    ? { duration: 0.12 }
+    : { duration: 0.44, ease: [0.32, 0.72, 0, 1] as const };
+
+  const renderNotificationsPanel = () => (
+    <div className="flex max-h-full flex-col overflow-hidden">
+      {/* Delicate top burnished brass hairline */}
       <div
-        className="flex shrink-0 items-center justify-between px-5 pb-3.5 pt-2 sm:px-4 sm:pt-0"
+        aria-hidden="true"
+        className="h-[1.5px] w-full shrink-0 bg-gradient-to-r from-transparent via-[#C5A059]/65 to-transparent"
+      />
+
+      <div
+        className="flex shrink-0 items-center justify-between gap-2 px-5 pb-3.5 pt-4"
         style={{ borderBottom: '1px solid var(--divider)' }}
       >
-        <span className="font-display text-base font-bold text-[var(--text-primary)] sm:text-sm">
-          {UI_TEXT.header.notifications[language]}
-        </span>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#C5A059]/20 to-[#A92616]/18 text-[#E5C98B] ring-1 ring-[#C5A059]/30">
+            <Bell className="h-4 w-4" strokeWidth={1.7} />
+          </span>
+          <span className="font-display text-sm font-bold text-[var(--text-primary)]">
+            {UI_TEXT.header.notifications[language]}
+          </span>
+        </div>
+        <div className="flex items-center gap-1.5">
           {unreadCount > 0 && (
             <button
               type="button"
               onClick={markAllNotificationsRead}
-              className="flex min-h-[36px] items-center gap-1 rounded-full px-2.5 text-xs font-medium text-[var(--accent-text)] hover:bg-[var(--accent-soft)]"
+              className="flex min-h-[34px] items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold text-[var(--accent-text)] hover:bg-[var(--accent-soft)]"
             >
-              <Check className="h-3.5 w-3.5" strokeWidth={1.8} />
+              <Check className="h-3.5 w-3.5" strokeWidth={1.9} />
               {UI_TEXT.header.markAllRead[language]}
             </button>
           )}
@@ -173,14 +243,19 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
             type="button"
             onClick={() => setNotifOpen(false)}
             aria-label={language === 'ar' ? 'إغلاق الإشعارات' : 'Close notifications'}
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--bg-elevated)] text-[var(--text-primary)] sm:hidden"
+            className="btn-glass flex h-9 w-9 items-center justify-center rounded-full"
           >
             <X className="h-4 w-4" strokeWidth={1.8} />
           </button>
         </div>
       </div>
 
-      <div className="flex-1 space-y-2.5 overflow-y-auto overscroll-contain p-4 sm:max-h-72 sm:p-3">
+      <motion.div
+        initial={prefersReduced ? false : { opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0, transition: { duration: 0.34, delay: 0.1 } }}
+        exit={{ opacity: 0, transition: { duration: 0.15 } }}
+        className="flex-1 space-y-2.5 overflow-y-auto overscroll-contain p-4"
+      >
         {notifications.length === 0 ? (
           <p className="py-10 text-center text-sm text-[var(--text-muted)]">
             {UI_TEXT.header.noNotifications[language]}
@@ -196,10 +271,10 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
                   navigateTo(n.targetTab);
                 }
               }}
-              className={`min-h-[56px] w-full rounded-2xl p-3.5 text-start ${
+              className={`w-full rounded-2xl p-3.5 text-start transition ${
                 n.read
                   ? 'bg-[var(--bg-subtle)] hover:bg-[var(--bg-elevated)]'
-                  : 'bg-[var(--accent-soft)] hover:opacity-90'
+                  : 'bg-[var(--accent-soft)] ring-1 ring-[#A92616]/25 hover:opacity-95'
               }`}
             >
               <div className="flex items-start justify-between gap-2">
@@ -216,45 +291,63 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
             </button>
           ))
         )}
-      </div>
-    </>
+      </motion.div>
+    </div>
   );
 
-  const renderAccountContent = () => (
-    <>
+  const renderAccountPanel = () => (
+    <div className="flex max-h-full flex-col overflow-hidden">
+      {/* Delicate top burnished brass hairline */}
       <div
-        className="flex shrink-0 items-center justify-between gap-3 px-5 pb-4 pt-2 sm:px-0 sm:pt-0"
+        aria-hidden="true"
+        className="h-[1.5px] w-full shrink-0 bg-gradient-to-r from-transparent via-[#C5A059]/70 to-transparent"
+      />
+
+      {/* Profile Header */}
+      <div
+        className="flex shrink-0 items-center justify-between gap-3 px-5 pb-4 pt-4"
         style={{ borderBottom: '1px solid var(--divider)' }}
       >
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-text)]">
-            <User className="h-5 w-5" strokeWidth={1.6} />
+        <div className="flex min-w-0 items-center gap-3.5">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#C5A059]/22 to-[#A92616]/22 text-[#E5C98B] shadow-inner ring-1 ring-[#C5A059]/35">
+            <User className="h-5 w-5" strokeWidth={1.7} />
           </div>
           <div className="min-w-0">
-            <p className="truncate text-sm font-bold text-[var(--text-primary)]">
+            <p className="truncate font-display text-base font-bold text-[var(--text-primary)]">
               {userProfile.name}
             </p>
-            <p className="text-xs text-[var(--text-muted)]">{userProfile.memberTier[language]}</p>
+            <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-[#C5A059]/12 px-2.5 py-0.5 text-[10px] font-semibold text-[#C5A059] ring-1 ring-[#C5A059]/25">
+              <Sparkles className="h-2.5 w-2.5" strokeWidth={1.8} />
+              {userProfile.memberTier[language]}
+            </span>
           </div>
         </div>
         <button
           type="button"
           onClick={() => setAccountOpen(false)}
           aria-label={language === 'ar' ? 'إغلاق الحساب' : 'Close account menu'}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--bg-elevated)] text-[var(--text-primary)] sm:hidden"
+          className="btn-glass flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
         >
           <X className="h-4 w-4" strokeWidth={1.8} />
         </button>
       </div>
 
-      <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-5 sm:max-h-[75vh] sm:p-0 sm:pt-4">
-        <div className="grid grid-cols-2 gap-2.5">
-          <div className="rounded-2xl bg-[var(--bg-subtle)] p-3 text-center">
-            <p className="text-lg font-bold tabular-nums text-[var(--text-primary)]">
+      {/* Scrollable Inner Body with Staggered Luxury Reveal */}
+      <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-5">
+        {/* KPI Row */}
+        <motion.div
+          initial={prefersReduced ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0, transition: { duration: 0.34, delay: 0.08 } }}
+          exit={{ opacity: 0, transition: { duration: 0.14 } }}
+          className="grid grid-cols-2 gap-3"
+        >
+          <div className="rounded-2xl bg-[var(--bg-subtle)] p-3.5 ring-1 ring-[var(--divider)]">
+            <div className="flex items-center justify-between text-[var(--text-muted)]">
+              <span className="text-[11px] font-medium">{UI_TEXT.header.totalVisits[language]}</span>
+              <Scissors className="h-3.5 w-3.5 opacity-70" strokeWidth={1.6} />
+            </div>
+            <p className="mt-1.5 font-display text-2xl font-extrabold tabular-nums text-[var(--text-primary)]">
               {userProfile.visitsCount}
-            </p>
-            <p className="text-[11px] text-[var(--text-muted)]">
-              {UI_TEXT.header.totalVisits[language]}
             </p>
           </div>
           <button
@@ -263,51 +356,89 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
               setAccountOpen(false);
               navigateTo('bookings');
             }}
-            className="rounded-2xl bg-[var(--bg-subtle)] p-3 text-center hover:bg-[var(--bg-elevated)]"
+            className="rounded-2xl bg-[var(--bg-subtle)] p-3.5 text-start ring-1 ring-[var(--divider)] transition hover:bg-[var(--bg-elevated)]"
           >
-            <p className="text-lg font-bold tabular-nums text-[var(--accent-text)]">
+            <div className="flex items-center justify-between text-[var(--text-muted)]">
+              <span className="text-[11px] font-medium">{UI_TEXT.header.upcomingCount[language]}</span>
+              <CalendarCheck className="h-3.5 w-3.5 text-[var(--accent-text)]" strokeWidth={1.6} />
+            </div>
+            <p className="mt-1.5 font-display text-2xl font-extrabold tabular-nums text-[var(--accent-text)]">
               {upcomingUserCount}
             </p>
-            <p className="text-[11px] text-[var(--text-muted)]">
-              {UI_TEXT.header.upcomingCount[language]}
-            </p>
           </button>
-        </div>
+        </motion.div>
 
-        {/* Theme Switcher inside mobile menu */}
-        <div className="grid grid-cols-2 gap-2 rounded-2xl bg-[var(--bg-subtle)] p-1.5 lg:hidden">
-          <button
-            type="button"
-            onClick={() => {
-              if (theme !== 'dark') toggleTheme();
-            }}
-            className={`flex min-h-[42px] items-center justify-center gap-2 rounded-xl text-xs font-semibold ${
-              theme === 'dark'
-                ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm'
-                : 'text-[var(--text-muted)]'
-            }`}
-          >
-            <Moon className="h-4 w-4" strokeWidth={1.6} />
-            {language === 'ar' ? 'داكن' : 'Dark'}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              if (theme !== 'light') toggleTheme();
-            }}
-            className={`flex min-h-[42px] items-center justify-center gap-2 rounded-xl text-xs font-semibold ${
-              theme === 'light'
-                ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm'
-                : 'text-[var(--text-muted)]'
-            }`}
-          >
-            <Sun className="h-4 w-4" strokeWidth={1.6} />
-            {language === 'ar' ? 'فاتح' : 'Light'}
-          </button>
-        </div>
+        {/* Gliding Segmented Dark / Light Switcher with Radial Wave Origin */}
+        <motion.div
+          initial={prefersReduced ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0, transition: { duration: 0.34, delay: 0.13 } }}
+          exit={{ opacity: 0, transition: { duration: 0.14 } }}
+        >
+          <p className="mb-2 text-[11px] font-semibold text-[var(--text-muted)]">
+            {language === 'ar' ? 'المظهر' : 'Appearance'}
+          </p>
+          <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-[var(--bg-subtle)] p-1.5 ring-1 ring-[var(--divider)]">
+            <button
+              type="button"
+              onClick={(e) => setTheme('dark', getButtonCenter(e.currentTarget))}
+              className={`relative flex min-h-[42px] items-center justify-center gap-2 rounded-xl text-xs font-bold transition-colors ${
+                theme === 'dark' ? 'text-white' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {theme === 'dark' && (
+                <motion.span
+                  layoutId="themeSegmentPill"
+                  transition={{ type: 'spring', stiffness: 280, damping: 28 }}
+                  className="absolute inset-0 rounded-xl bg-gradient-to-b from-[#27272E] to-[#1A1A20] shadow-[0_6px_16px_-6px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.12)]"
+                />
+              )}
+              <span className="relative z-10 flex items-center gap-2">
+                <Moon
+                  className={`h-4 w-4 transition-transform duration-300 ${
+                    theme === 'dark' ? 'scale-105 text-[#E5C98B]' : ''
+                  }`}
+                  strokeWidth={1.7}
+                />
+                {language === 'ar' ? 'داكن' : 'Dark'}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={(e) => setTheme('light', getButtonCenter(e.currentTarget))}
+              className={`relative flex min-h-[42px] items-center justify-center gap-2 rounded-xl text-xs font-bold transition-colors ${
+                theme === 'light' ? 'text-[#141417]' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {theme === 'light' && (
+                <motion.span
+                  layoutId="themeSegmentPill"
+                  transition={{ type: 'spring', stiffness: 280, damping: 28 }}
+                  className="absolute inset-0 rounded-xl bg-gradient-to-b from-white to-[#F2EFE9] shadow-[0_6px_16px_-6px_rgba(20,20,23,0.18),inset_0_1px_0_rgba(255,255,255,0.95)]"
+                />
+              )}
+              <span className="relative z-10 flex items-center gap-2">
+                <Sun
+                  className={`h-4 w-4 transition-transform duration-300 ${
+                    theme === 'light' ? 'scale-105 text-amber-600' : ''
+                  }`}
+                  strokeWidth={1.7}
+                />
+                {language === 'ar' ? 'فاتح' : 'Light'}
+              </span>
+            </button>
+          </div>
+        </motion.div>
 
-        <form onSubmit={handleSaveProfile} noValidate className="space-y-3">
-          <p className="text-xs font-semibold text-[var(--text-secondary)]">
+        {/* Refined Profile Form */}
+        <motion.form
+          onSubmit={handleSaveProfile}
+          noValidate
+          initial={prefersReduced ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0, transition: { duration: 0.34, delay: 0.18 } }}
+          exit={{ opacity: 0, transition: { duration: 0.14 } }}
+          className="space-y-2.5"
+        >
+          <p className="text-[11px] font-semibold text-[var(--text-muted)]">
             {UI_TEXT.header.savedProfile[language]}
           </p>
           <motion.div
@@ -315,22 +446,28 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
             animate={profileErr.name ? { x: [0, -10, 10, -6, 6, -3, 0] } : { x: 0 }}
             transition={{ duration: 0.36 }}
           >
-            <input
-              type="text"
-              value={editName}
-              onChange={(e) => {
-                setEditName(e.target.value);
-                if (profileErr.name) setProfileErr((p) => ({ ...p, name: undefined }));
-              }}
-              aria-invalid={Boolean(profileErr.name)}
-              aria-label={UI_TEXT.header.fullName[language]}
-              placeholder={UI_TEXT.header.fullName[language]}
-              className={`min-h-[44px] w-full rounded-xl bg-[var(--bg-input)] px-3.5 text-base text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none sm:text-xs ${
-                profileErr.name
-                  ? 'ring-1 ring-[#C42E1B]'
-                  : 'focus:ring-1 focus:ring-[#A92616]'
-              }`}
-            />
+            <div className="relative">
+              <User
+                className="pointer-events-none absolute top-1/2 start-3.5 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
+                strokeWidth={1.6}
+              />
+              <input
+                type="text"
+                value={editName}
+                onChange={(e) => {
+                  setEditName(e.target.value);
+                  if (profileErr.name) setProfileErr((p) => ({ ...p, name: undefined }));
+                }}
+                aria-invalid={Boolean(profileErr.name)}
+                aria-label={UI_TEXT.header.fullName[language]}
+                placeholder={UI_TEXT.header.fullName[language]}
+                className={`min-h-[44px] w-full rounded-2xl bg-[var(--bg-input)] ps-10 pe-3.5 text-base text-[var(--text-primary)] placeholder-[var(--text-muted)] ring-1 transition focus:outline-none sm:text-xs ${
+                  profileErr.name
+                    ? 'ring-[#C42E1B]'
+                    : 'ring-[var(--divider)] focus:ring-[#C5A059]/60'
+                }`}
+              />
+            </div>
             {profileErr.name && (
               <p role="alert" className="mt-1 text-[11px] text-[var(--accent-text)]">
                 {profileErr.name}
@@ -343,23 +480,29 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
             animate={profileErr.phone ? { x: [0, -10, 10, -6, 6, -3, 0] } : { x: 0 }}
             transition={{ duration: 0.36 }}
           >
-            <input
-              type="tel"
-              dir="ltr"
-              value={editPhone}
-              onChange={(e) => {
-                setEditPhone(e.target.value);
-                if (profileErr.phone) setProfileErr((p) => ({ ...p, phone: undefined }));
-              }}
-              aria-invalid={Boolean(profileErr.phone)}
-              aria-label={UI_TEXT.header.phone[language]}
-              placeholder={UI_TEXT.header.phone[language]}
-              className={`min-h-[44px] w-full rounded-xl bg-[var(--bg-input)] px-3.5 text-base text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none sm:text-xs ${
-                profileErr.phone
-                  ? 'ring-1 ring-[#C42E1B]'
-                  : 'focus:ring-1 focus:ring-[#A92616]'
-              }`}
-            />
+            <div className="relative">
+              <Phone
+                className="pointer-events-none absolute top-1/2 start-3.5 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
+                strokeWidth={1.6}
+              />
+              <input
+                type="tel"
+                dir="ltr"
+                value={editPhone}
+                onChange={(e) => {
+                  setEditPhone(e.target.value);
+                  if (profileErr.phone) setProfileErr((p) => ({ ...p, phone: undefined }));
+                }}
+                aria-invalid={Boolean(profileErr.phone)}
+                aria-label={UI_TEXT.header.phone[language]}
+                placeholder={UI_TEXT.header.phone[language]}
+                className={`min-h-[44px] w-full rounded-2xl bg-[var(--bg-input)] ps-10 pe-3.5 text-base text-[var(--text-primary)] placeholder-[var(--text-muted)] ring-1 transition focus:outline-none sm:text-xs ${
+                  profileErr.phone
+                    ? 'ring-[#C42E1B]'
+                    : 'ring-[var(--divider)] focus:ring-[#C5A059]/60'
+                }`}
+              />
+            </div>
             {profileErr.phone && (
               <p role="alert" className="mt-1 text-[11px] text-[var(--accent-text)]">
                 {profileErr.phone}
@@ -369,14 +512,18 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
 
           <button
             type="submit"
-            className="cta-primary min-h-[44px] w-full rounded-full text-sm font-semibold sm:text-xs"
+            className="cta-primary mt-1 min-h-[44px] w-full rounded-full text-sm font-bold sm:text-xs"
           >
             {UI_TEXT.header.saveProfile[language]}
           </button>
-        </form>
+        </motion.form>
 
-        <div
-          className="space-y-1.5 pt-3"
+        {/* Action Rows with Squircle Icon Badges & Chevrons */}
+        <motion.div
+          initial={prefersReduced ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0, transition: { duration: 0.34, delay: 0.22 } }}
+          exit={{ opacity: 0, transition: { duration: 0.14 } }}
+          className="space-y-1 pt-3"
           style={{ borderTop: '1px solid var(--divider)' }}
         >
           <button
@@ -385,55 +532,69 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
               setAccountOpen(false);
               navigateTo('bookings');
             }}
-            className="flex min-h-[46px] w-full items-center gap-3 rounded-2xl px-2.5 text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] sm:min-h-[42px] sm:text-xs"
+            className="group flex min-h-[46px] w-full items-center gap-3 rounded-2xl px-2 text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] sm:min-h-[42px] sm:text-xs"
           >
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-subtle)] text-[var(--text-primary)]">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-subtle)] text-[var(--text-primary)] ring-1 ring-[var(--divider)]">
               <CalendarCheck className="h-4 w-4" strokeWidth={1.6} />
             </span>
-            {UI_TEXT.nav.bookings[language]}
+            <span className="flex-1 text-start">{UI_TEXT.nav.bookings[language]}</span>
+            <ForwardChevron
+              className="h-4 w-4 text-[var(--text-muted)] transition-transform group-hover:opacity-100"
+              strokeWidth={1.6}
+            />
           </button>
+
           <button
             type="button"
             onClick={() => {
               setAccountOpen(false);
               navigateTo('admin');
             }}
-            className="flex min-h-[46px] w-full items-center gap-3 rounded-2xl px-2.5 text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] sm:min-h-[42px] sm:text-xs"
+            className="group flex min-h-[46px] w-full items-center gap-3 rounded-2xl px-2 text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] sm:min-h-[42px] sm:text-xs"
           >
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-subtle)] text-[#E5C98B]">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#C5A059]/12 text-[#C5A059] ring-1 ring-[#C5A059]/25">
               <ShieldCheck className="h-4 w-4" strokeWidth={1.6} />
             </span>
-            {UI_TEXT.header.openAdmin[language]}
+            <span className="flex-1 text-start">{UI_TEXT.header.openAdmin[language]}</span>
+            <ForwardChevron
+              className="h-4 w-4 text-[var(--text-muted)] transition-transform group-hover:opacity-100"
+              strokeWidth={1.6}
+            />
           </button>
+
           <button
             type="button"
             onClick={() => {
               setAccountOpen(false);
               navigateTo('privacy');
             }}
-            className="flex min-h-[46px] w-full items-center gap-3 rounded-2xl px-2.5 text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] sm:hidden"
+            className="group flex min-h-[46px] w-full items-center gap-3 rounded-2xl px-2 text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] sm:hidden"
           >
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-subtle)] text-[var(--text-secondary)]">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-subtle)] text-[var(--text-secondary)] ring-1 ring-[var(--divider)]">
               <FileText className="h-4 w-4" strokeWidth={1.6} />
             </span>
-            {language === 'ar' ? 'سياسة الخصوصية' : 'Privacy Policy'}
+            <span className="flex-1 text-start">
+              {language === 'ar' ? 'سياسة الخصوصية' : 'Privacy Policy'}
+            </span>
+            <ForwardChevron className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={1.6} />
           </button>
+
           <button
             type="button"
             onClick={() => {
               setAccountOpen(false);
               setResetConfirmOpen(true);
             }}
-            className="flex min-h-[46px] w-full items-center gap-3 rounded-2xl px-2.5 text-sm font-medium text-[var(--accent-text)] hover:bg-[var(--accent-soft)] sm:min-h-[42px] sm:text-xs"
+            className="group flex min-h-[46px] w-full items-center gap-3 rounded-2xl px-2 text-sm font-medium text-[var(--accent-text)] hover:bg-[var(--accent-soft)] sm:min-h-[42px] sm:text-xs"
           >
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-text)]">
               <RotateCcw className="h-4 w-4" strokeWidth={1.6} />
             </span>
-            {UI_TEXT.header.resetDemo[language]}
+            <span className="flex-1 text-start">{UI_TEXT.header.resetDemo[language]}</span>
           </button>
-        </div>
+        </motion.div>
       </div>
-    </>
+    </div>
   );
 
   return (
@@ -466,7 +627,7 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
             />
           </div>
 
-          {/* Simplified Desktop Navigation (4 clean tabs + standalone Book CTA) */}
+          {/* Simplified Desktop Navigation */}
           <nav
             aria-label={language === 'ar' ? 'التنقل الرئيسي' : 'Primary navigation'}
             className="hidden items-center gap-1 rounded-full bg-[var(--bg-surface)] p-1 ring-1 ring-white/[0.05] lg:flex"
@@ -504,7 +665,7 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
             })}
           </nav>
 
-          {/* Controls: Standalone Primary Book CTA (desktop) + refined glass controls */}
+          {/* Controls */}
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -514,7 +675,8 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
               <Scissors className="h-3.5 w-3.5" strokeWidth={1.8} />
               {UI_TEXT.nav.book[language]}
             </button>
-            {/* Desktop-only Theme Toggle (mobile users access it in the Account/Menu sheet) */}
+
+            {/* Desktop Theme Toggle (with radial circular wave origin!) */}
             <div className="hidden lg:inline-flex">
               <Tooltip
                 label={
@@ -529,7 +691,7 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
               >
                 <button
                   type="button"
-                  onClick={toggleTheme}
+                  onClick={(e) => toggleTheme(getButtonCenter(e.currentTarget))}
                   aria-label={
                     theme === 'dark'
                       ? language === 'ar'
@@ -565,162 +727,167 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
               </button>
             </Tooltip>
 
-            {/* Notifications */}
-            <div ref={notifRef} className="relative">
-              <Tooltip label={UI_TEXT.header.notifications[language]}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setNotifOpen((prev) => !prev);
-                    setAccountOpen(false);
-                  }}
-                  className="relative flex h-11 w-11 items-center justify-center rounded-full bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] lg:h-10 lg:w-10"
-                  aria-label={UI_TEXT.header.notifications[language]}
-                  aria-expanded={notifOpen}
-                >
-                  <Bell className="h-[18px] w-[18px]" strokeWidth={1.6} />
-                  {unreadCount > 0 && (
-                    <span className="absolute top-2.5 end-2.5 h-2 w-2 rounded-full bg-[#A92616] ring-2 ring-[var(--bg-surface)]" />
-                  )}
-                </button>
-              </Tooltip>
-
-              {/* Desktop Popover */}
-              <AnimatePresence>
-                {notifOpen && (
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.97, y: 6 }}
-                    animate={{ opacity: 1, scale: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.97, y: 4 }}
-                    transition={{ duration: 0.25, ease: [0.32, 0.72, 0, 1] }}
-                    className="surface-card hidden sm:flex sm:flex-col sm:absolute sm:top-12 sm:end-0 sm:z-50 sm:w-80 sm:rounded-3xl sm:p-4"
-                  >
-                    {renderNotificationsContent()}
-                  </motion.div>
+            {/* Notifications Trigger */}
+            <Tooltip label={UI_TEXT.header.notifications[language]}>
+              <button
+                ref={notifBtnRef}
+                type="button"
+                onClick={handleToggleNotif}
+                className={`relative flex h-11 w-11 items-center justify-center rounded-full transition lg:h-10 lg:w-10 ${
+                  notifOpen
+                    ? 'bg-[#C5A059]/12 text-[#E5C98B] ring-1 ring-[#C5A059]/60'
+                    : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]'
+                }`}
+                aria-label={UI_TEXT.header.notifications[language]}
+                aria-expanded={notifOpen}
+              >
+                <Bell className="h-[18px] w-[18px]" strokeWidth={1.6} />
+                {unreadCount > 0 && (
+                  <span className="absolute top-2.5 end-2.5 h-2 w-2 rounded-full bg-[#A92616] ring-2 ring-[var(--bg-surface)]" />
                 )}
-              </AnimatePresence>
-            </div>
+              </button>
+            </Tooltip>
 
-            {/* User Account / Menu */}
-            <div ref={accountRef} className="relative">
-              <Tooltip label={UI_TEXT.header.account[language]}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAccountOpen((prev) => !prev);
-                    setNotifOpen(false);
-                  }}
-                  className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--bg-surface)] text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] lg:h-10 lg:w-auto lg:gap-2 lg:ps-1.5 lg:pe-3"
-                  aria-label={UI_TEXT.header.account[language]}
-                  aria-expanded={accountOpen}
-                >
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--bg-elevated)]">
-                    <User className="h-4 w-4" strokeWidth={1.6} />
-                  </span>
-                  <span className="hidden max-w-[100px] truncate lg:inline">
-                    {userProfile.name.split(' ')[0]}
-                  </span>
-                </button>
-              </Tooltip>
-
-              {/* Desktop Popover */}
-              <AnimatePresence>
-                {accountOpen && (
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.97, y: 6 }}
-                    animate={{ opacity: 1, scale: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.97, y: 4 }}
-                    transition={{ duration: 0.25, ease: [0.32, 0.72, 0, 1] }}
-                    className="surface-card hidden sm:block sm:absolute sm:top-12 sm:end-0 sm:z-50 sm:w-80 sm:rounded-3xl sm:p-5"
-                  >
-                    {renderAccountContent()}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
+            {/* User Account Trigger */}
+            <Tooltip label={UI_TEXT.header.account[language]}>
+              <button
+                ref={accountBtnRef}
+                type="button"
+                onClick={handleToggleAccount}
+                className={`flex h-11 w-11 items-center justify-center rounded-full text-xs font-medium transition lg:h-10 lg:w-auto lg:gap-2 lg:ps-1.5 lg:pe-3 ${
+                  accountOpen
+                    ? 'bg-[#C5A059]/12 text-[#E5C98B] ring-1 ring-[#C5A059]/60'
+                    : 'bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]'
+                }`}
+                aria-label={UI_TEXT.header.account[language]}
+                aria-expanded={accountOpen}
+              >
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--bg-elevated)]">
+                  <User className="h-4 w-4" strokeWidth={1.6} />
+                </span>
+                <span className="hidden max-w-[100px] truncate lg:inline">
+                  {userProfile.name.split(' ')[0]}
+                </span>
+              </button>
+            </Tooltip>
           </div>
         </div>
       </header>
 
-      {/* Mobile Opaque Bottom Sheet — Notifications */}
-      <AnimatePresence>
-        {notifOpen && (
-          <div className="fixed inset-0 z-[85] flex items-end sm:hidden" role="dialog" aria-modal="true">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              onClick={() => setNotifOpen(false)}
-              className="absolute inset-0 bg-black/65 backdrop-blur-sm"
-            />
-            <motion.div
-              style={{ y: notifY }}
-              initial={{ y: '100%' }}
-              animate={{ y: 0 }}
-              exit={{ y: '100%' }}
-              transition={{ duration: 0.3, ease: [0.32, 0.72, 0, 1] }}
-              drag="y"
-              dragControls={notifDrag}
-              dragListener={false}
-              dragConstraints={{ top: 0, bottom: 320 }}
-              dragElastic={{ top: 0.04, bottom: 0.45 }}
-              onDragEnd={(_, info) =>
-                handleSheetDragEnd(notifY, () => setNotifOpen(false), info)
-              }
-              className="relative z-10 flex max-h-[82vh] w-full flex-col rounded-t-3xl bg-[var(--bg-surface)] pb-[env(safe-area-inset-bottom)] shadow-2xl"
-            >
+      {/* Apple-Style Trigger-Origin Morphing Portals (Mobile + Desktop Unified) */}
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {notifOpen && (
               <div
-                onPointerDown={(e) => notifDrag.start(e)}
-                className="flex cursor-grab touch-none justify-center pt-3 pb-2"
+                key="notif-portal"
+                className="fixed inset-0 z-[105]"
+                role="dialog"
+                aria-modal="true"
+                aria-label={UI_TEXT.header.notifications[language]}
+                data-swipe-ignore="true"
               >
-                <span className="h-1 w-10 rounded-full bg-[var(--text-muted)]/45" />
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1, transition: { duration: 0.4, ease: [0.22, 1, 0.36, 1] } }}
+                  exit={{ opacity: 0, transition: { duration: 0.32, ease: [0.32, 0.72, 0, 1] } }}
+                  onClick={() => setNotifOpen(false)}
+                  className="fixed inset-0 bg-black/45 backdrop-blur-[6px]"
+                />
+                <motion.div
+                  style={{
+                    top: notifAnchor.top,
+                    left: notifAnchor.left,
+                    width: notifAnchor.width,
+                    maxHeight: notifAnchor.maxHeight,
+                    transformOrigin: `${notifAnchor.originX}px -8px`,
+                  }}
+                  initial={
+                    prefersReduced
+                      ? { opacity: 0 }
+                      : { opacity: 0, scale: 0.28, y: -14, filter: 'blur(10px)' }
+                  }
+                  animate={{
+                    opacity: 1,
+                    scale: 1,
+                    y: 0,
+                    filter: 'blur(0px)',
+                    transition: panelOpenTransition,
+                  }}
+                  exit={
+                    prefersReduced
+                      ? { opacity: 0, transition: { duration: 0.12 } }
+                      : {
+                          opacity: 0,
+                          scale: 0.24,
+                          y: -14,
+                          filter: 'blur(8px)',
+                          transition: panelCloseTransition,
+                        }
+                  }
+                  className="fixed z-[110] flex flex-col overflow-hidden rounded-[28px] bg-[var(--bg-surface)]/95 shadow-[0_32px_84px_-18px_rgba(0,0,0,0.78),inset_0_1px_0_rgba(255,255,255,0.09)] ring-1 ring-white/[0.09] backdrop-blur-2xl"
+                >
+                  {renderNotificationsPanel()}
+                </motion.div>
               </div>
-              {renderNotificationsContent()}
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+            )}
 
-      {/* Mobile Opaque Bottom Sheet — Account, Theme & Menu */}
-      <AnimatePresence>
-        {accountOpen && (
-          <div className="fixed inset-0 z-[85] flex items-end sm:hidden" role="dialog" aria-modal="true">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              onClick={() => setAccountOpen(false)}
-              className="absolute inset-0 bg-black/65 backdrop-blur-sm"
-            />
-            <motion.div
-              style={{ y: accountY }}
-              initial={{ y: '100%' }}
-              animate={{ y: 0 }}
-              exit={{ y: '100%' }}
-              transition={{ duration: 0.3, ease: [0.32, 0.72, 0, 1] }}
-              drag="y"
-              dragControls={accountDrag}
-              dragListener={false}
-              dragConstraints={{ top: 0, bottom: 320 }}
-              dragElastic={{ top: 0.04, bottom: 0.45 }}
-              onDragEnd={(_, info) =>
-                handleSheetDragEnd(accountY, () => setAccountOpen(false), info)
-              }
-              className="relative z-10 flex max-h-[88vh] w-full flex-col rounded-t-3xl bg-[var(--bg-surface)] pb-[env(safe-area-inset-bottom)] shadow-2xl"
-            >
+            {accountOpen && (
               <div
-                onPointerDown={(e) => accountDrag.start(e)}
-                className="flex cursor-grab touch-none justify-center pt-3 pb-2"
+                key="account-portal"
+                className="fixed inset-0 z-[105]"
+                role="dialog"
+                aria-modal="true"
+                aria-label={UI_TEXT.header.account[language]}
+                data-swipe-ignore="true"
               >
-                <span className="h-1 w-10 rounded-full bg-[var(--text-muted)]/45" />
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1, transition: { duration: 0.4, ease: [0.22, 1, 0.36, 1] } }}
+                  exit={{ opacity: 0, transition: { duration: 0.32, ease: [0.32, 0.72, 0, 1] } }}
+                  onClick={() => setAccountOpen(false)}
+                  className="fixed inset-0 bg-black/45 backdrop-blur-[6px]"
+                />
+                <motion.div
+                  style={{
+                    top: accountAnchor.top,
+                    left: accountAnchor.left,
+                    width: accountAnchor.width,
+                    maxHeight: accountAnchor.maxHeight,
+                    transformOrigin: `${accountAnchor.originX}px -8px`,
+                  }}
+                  initial={
+                    prefersReduced
+                      ? { opacity: 0 }
+                      : { opacity: 0, scale: 0.28, y: -14, filter: 'blur(10px)' }
+                  }
+                  animate={{
+                    opacity: 1,
+                    scale: 1,
+                    y: 0,
+                    filter: 'blur(0px)',
+                    transition: panelOpenTransition,
+                  }}
+                  exit={
+                    prefersReduced
+                      ? { opacity: 0, transition: { duration: 0.12 } }
+                      : {
+                          opacity: 0,
+                          scale: 0.24,
+                          y: -14,
+                          filter: 'blur(8px)',
+                          transition: panelCloseTransition,
+                        }
+                  }
+                  className="fixed z-[110] flex flex-col overflow-hidden rounded-[28px] bg-[var(--bg-surface)]/95 shadow-[0_32px_84px_-18px_rgba(0,0,0,0.78),inset_0_1px_0_rgba(255,255,255,0.09)] ring-1 ring-white/[0.09] backdrop-blur-2xl"
+                >
+                  {renderAccountPanel()}
+                </motion.div>
               </div>
-              {renderAccountContent()}
-            </motion.div>
-          </div>
+            )}
+          </AnimatePresence>,
+          document.body
         )}
-      </AnimatePresence>
 
       <ConfirmDialog
         open={resetConfirmOpen}
