@@ -10,6 +10,7 @@ import { CookieConsentBanner } from './components/CookieConsentBanner';
 import { SwipeBackHandler } from './components/SwipeBackHandler';
 import {
   CinematicLogoIntro,
+  prefersReducedMotion,
   shouldPlayIntro,
 } from './components/common/CinematicLogoIntro';
 import { HomePage } from './pages/HomePage';
@@ -54,8 +55,11 @@ const PageFallback: React.FC = () => (
 
 const AppShell: React.FC = () => {
   const { activeTab, lastConfirmedBooking, language, toastMessage } = useBooking();
-  // Synchronous check avoids any flash of main UI before #050505 intro mounts
+  // Synchronous check avoids any flash of main UI before #080706 intro mounts
   const [introActive, setIntroActive] = useState<boolean>(() => shouldPlayIntro());
+  const [introRevealStage, setIntroRevealStage] = useState<'covered' | 'settling' | 'idle'>(() =>
+    shouldPlayIntro() && !prefersReducedMotion() ? 'covered' : 'idle'
+  );
   const [overlayLocked, setOverlayLocked] = useState(false);
   const bgWrapperRef = useRef<HTMLDivElement>(null);
 
@@ -65,9 +69,30 @@ const AppShell: React.FC = () => {
     el.inert = overlayLocked;
   }, [overlayLocked]);
 
+  const handleIntroRevealStart = useCallback(() => {
+    setIntroRevealStage((prev) => (prev === 'idle' ? 'idle' : 'settling'));
+  }, []);
+
   const handleIntroComplete = useCallback(() => {
     setIntroActive(false);
+    setIntroRevealStage('idle');
   }, []);
+
+  const mainRevealStyle: React.CSSProperties | undefined =
+    introRevealStage === 'covered'
+      ? {
+          transform: 'scale(1.025)',
+          transformOrigin: '50% 24vh',
+          willChange: 'transform',
+        }
+      : introRevealStage === 'settling'
+        ? {
+            transform: 'scale(1)',
+            transformOrigin: '50% 24vh',
+            willChange: 'transform',
+            transition: 'transform 520ms cubic-bezier(0.22, 1, 0.36, 1)',
+          }
+        : undefined;
 
   usePageMeta(activeTab, language);
 
@@ -100,7 +125,12 @@ const AppShell: React.FC = () => {
 
   return (
     <div className="app-atmosphere flex min-h-screen w-full flex-col bg-[var(--bg-page)] text-[var(--text-primary)]">
-      {introActive && <CinematicLogoIntro onComplete={handleIntroComplete} />}
+      {introActive && (
+        <CinematicLogoIntro
+          onRevealStart={handleIntroRevealStart}
+          onComplete={handleIntroComplete}
+        />
+      )}
 
       <Navbar hideBrandMark={introActive} onOverlayLockChange={setOverlayLocked} />
 
@@ -111,7 +141,7 @@ const AppShell: React.FC = () => {
       >
         <SwipeBackHandler />
 
-        <main data-swipe-back-surface="true" className="w-full flex-1">
+        <main data-swipe-back-surface="true" className="w-full flex-1" style={mainRevealStyle}>
           <motion.div
             key={activeTab}
             initial={{ opacity: 0, y: 6 }}

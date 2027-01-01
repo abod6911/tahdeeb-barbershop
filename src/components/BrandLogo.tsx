@@ -27,15 +27,18 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
       <span
         data-intro-logo-target={isHeaderTarget ? 'true' : undefined}
         style={{
-          opacity: hideMark ? 0 : 1,
-          transition: 'none',
+          transform: 'translateZ(0)',
+          backfaceVisibility: 'hidden',
+          WebkitBackfaceVisibility: 'hidden',
         }}
         className="inline-flex h-[42px] w-[36px] shrink-0 items-center justify-center"
       >
-        <TahdeebShearsSVG
-          mode="static"
-          className="h-full w-full transition-transform duration-300 group-hover:scale-105"
-        />
+        {!hideMark && (
+          <TahdeebShearsSVG
+            mode="static"
+            className="block h-full w-full transition-transform duration-300 group-hover:scale-105"
+          />
+        )}
       </span>
 
       {!compact && (

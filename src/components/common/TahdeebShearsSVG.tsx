@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 interface TahdeebShearsSVGProps {
   mode?: 'static' | 'intro';
   className?: string;
+  fastLock?: boolean;
 }
 
 /**
@@ -36,9 +37,12 @@ const FRONT_RING_HOLE =
 const FRONT_BLADE_BEVEL =
   'M97 106 L80 14 C79 10 76.8 11.5 77 16 L90 106 Z';
 
+const LUXURY_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
+
 export const TahdeebShearsSVG: React.FC<TahdeebShearsSVGProps> = ({
   mode = 'static',
   className = '',
+  fastLock = false,
 }) => {
   const uid = useId().replace(/:/g, '');
   const gradBladeLight = `${uid}-bl-light`;
@@ -47,13 +51,21 @@ export const TahdeebShearsSVG: React.FC<TahdeebShearsSVGProps> = ({
   const gradRim = `${uid}-rim`;
   const gradScrew = `${uid}-screw`;
   const gradGlint = `${uid}-glint`;
+  const gradPivotGlow = `${uid}-pivot-glow`;
   const clipShears = `${uid}-clip`;
 
   const isIntro = mode === 'intro';
 
+  const traceDuration = fastLock ? 0.14 : 0.65;
+  const fillDelay = fastLock ? 0 : 0.55;
+  const fillDuration = fastLock ? 0.16 : 0.4;
+  const closeDuration = fastLock ? 0.16 : 0.37;
+
   return (
     <svg
       viewBox="0 0 200 230"
+      width="100%"
+      height="100%"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={className}
@@ -97,16 +109,22 @@ export const TahdeebShearsSVG: React.FC<TahdeebShearsSVGProps> = ({
           <stop offset="100%" stopColor="#4A3614" />
         </radialGradient>
 
-        {/* Razor-thin diagonal specular glint gradient */}
-        <linearGradient id={gradGlint} x1="0" y1="0" x2="1" y2="0.28">
+        {/* 45° diagonal metallic specular shimmer band */}
+        <linearGradient id={gradGlint} x1="0" y1="0" x2="1" y2="0">
           <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0" />
-          <stop offset="38%" stopColor="#FFF6DD" stopOpacity="0.18" />
-          <stop offset="50%" stopColor="#FFFFFF" stopOpacity="0.92" />
-          <stop offset="62%" stopColor="#FFF6DD" stopOpacity="0.18" />
+          <stop offset="30%" stopColor="#F5DC9F" stopOpacity="0.22" />
+          <stop offset="50%" stopColor="#FFF9E6" stopOpacity="0.95" />
+          <stop offset="70%" stopColor="#F5DC9F" stopOpacity="0.22" />
           <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
         </linearGradient>
 
-        {/* Strict clip path matching exact scissor geometry so glint never bleeds onto dark backdrop */}
+        <radialGradient id={gradPivotGlow} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#FFF9E6" stopOpacity="0.95" />
+          <stop offset="45%" stopColor="#E6C987" stopOpacity="0.45" />
+          <stop offset="100%" stopColor="#C8A876" stopOpacity="0" />
+        </radialGradient>
+
+        {/* Strict clip path matching exact scissor geometry so sheen never bleeds onto dark backdrop */}
         <clipPath id={clipShears}>
           <path d={`${BACK_HALF_OUTLINE} ${BACK_RING_HOLE}`} clipRule="evenodd" />
           <path d={`${FRONT_HALF_OUTLINE} ${FRONT_RING_HOLE}`} clipRule="evenodd" />
@@ -114,29 +132,28 @@ export const TahdeebShearsSVG: React.FC<TahdeebShearsSVGProps> = ({
         </clipPath>
       </defs>
 
-      {/* Master container breathing scale in intro mode */}
+      {/* Master container subtle scale settle in intro mode */}
       <motion.g
         style={{ transformOrigin: '100px 112px' }}
-        initial={isIntro ? { scale: 0.92 } : false}
-        animate={isIntro ? { scale: [0.92, 1.03, 1.0] } : undefined}
+        initial={isIntro ? { scale: 0.96 } : false}
+        animate={isIntro ? { scale: 1 } : undefined}
         transition={
           isIntro
-            ? { duration: 0.9, times: [0, 0.72, 1], ease: [0.22, 1, 0.36, 1] }
+            ? { duration: fastLock ? 0.18 : 0.92, ease: LUXURY_EASE }
             : undefined
         }
       >
-        {/* BACK HALF — Right Blade + Left Thumb Ring */}
+        {/* BACK HALF — Right Blade + Left Thumb Ring (starts +2.5°, micro-closes to 0°) */}
         <motion.g
           style={{ transformOrigin: '100px 108px' }}
-          initial={isIntro ? { rotate: 0 } : false}
-          animate={isIntro ? { rotate: [0, 6, 0] } : undefined}
+          initial={isIntro ? { rotate: 2.5 } : false}
+          animate={isIntro ? { rotate: 0 } : undefined}
           transition={
             isIntro
               ? {
-                  duration: 0.46,
-                  delay: 0.44,
-                  times: [0, 0.48, 1],
-                  ease: [0.22, 1, 0.36, 1],
+                  duration: closeDuration,
+                  delay: fillDelay,
+                  ease: LUXURY_EASE,
                 }
               : undefined
           }
@@ -145,7 +162,7 @@ export const TahdeebShearsSVG: React.FC<TahdeebShearsSVGProps> = ({
           <motion.g
             initial={isIntro ? { opacity: 0 } : false}
             animate={isIntro ? { opacity: 1 } : undefined}
-            transition={isIntro ? { duration: 0.34, delay: 0.56, ease: 'easeOut' } : undefined}
+            transition={isIntro ? { duration: fillDuration, delay: fillDelay, ease: LUXURY_EASE } : undefined}
           >
             <path
               d={`${BACK_HALF_OUTLINE} ${BACK_RING_HOLE}`}
@@ -172,37 +189,78 @@ export const TahdeebShearsSVG: React.FC<TahdeebShearsSVGProps> = ({
             <circle cx="102.5" cy="195.5" r="1.8" fill="#6D501F" />
           </motion.g>
 
-          {/* Hairline Brass Contour Trace (Phase 1: 0.00s -> 0.45s) */}
+          {/* Phase 1: Soft Golden Glow Trail + Hairline Brass Contour Trace (0ms -> 650ms) */}
           {isIntro && (
-            <motion.path
-              d={BACK_HALF_OUTLINE}
-              stroke="#C5A059"
-              strokeWidth="1.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              fill="none"
-              initial={{ pathLength: 0, opacity: 1 }}
-              animate={{ pathLength: 1, opacity: [1, 1, 0.25] }}
-              transition={{
-                pathLength: { duration: 0.45, ease: [0.32, 0.72, 0, 1] },
-                opacity: { duration: 0.9, times: [0, 0.65, 1] },
-              }}
-            />
+            <>
+              <motion.path
+                d={BACK_HALF_OUTLINE}
+                stroke="#DFC487"
+                strokeWidth="3.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                fill="none"
+                initial={{ pathLength: 0, opacity: 0.24 }}
+                animate={{ pathLength: 1, opacity: 0 }}
+                transition={{
+                  pathLength: { duration: traceDuration, ease: LUXURY_EASE },
+                  opacity: { duration: fillDuration, delay: fillDelay, ease: LUXURY_EASE },
+                }}
+              />
+              <motion.path
+                d={BACK_RING_HOLE}
+                stroke="#DFC487"
+                strokeWidth="3.0"
+                strokeLinecap="round"
+                fill="none"
+                initial={{ pathLength: 0, opacity: 0.2 }}
+                animate={{ pathLength: 1, opacity: 0 }}
+                transition={{
+                  pathLength: { duration: traceDuration, ease: LUXURY_EASE },
+                  opacity: { duration: fillDuration, delay: fillDelay, ease: LUXURY_EASE },
+                }}
+              />
+              <motion.path
+                d={BACK_HALF_OUTLINE}
+                stroke="#C5A059"
+                strokeWidth="1.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                fill="none"
+                initial={{ pathLength: 0, opacity: 1 }}
+                animate={{ pathLength: 1, opacity: 0.22 }}
+                transition={{
+                  pathLength: { duration: traceDuration, ease: LUXURY_EASE },
+                  opacity: { duration: fillDuration, delay: fillDelay, ease: LUXURY_EASE },
+                }}
+              />
+              <motion.path
+                d={BACK_RING_HOLE}
+                stroke="#C5A059"
+                strokeWidth="1.05"
+                strokeLinecap="round"
+                fill="none"
+                initial={{ pathLength: 0, opacity: 1 }}
+                animate={{ pathLength: 1, opacity: 0.18 }}
+                transition={{
+                  pathLength: { duration: traceDuration, ease: LUXURY_EASE },
+                  opacity: { duration: fillDuration, delay: fillDelay, ease: LUXURY_EASE },
+                }}
+              />
+            </>
           )}
         </motion.g>
 
-        {/* FRONT HALF — Left Blade + Right Finger Ring + Curved Tang */}
+        {/* FRONT HALF — Left Blade + Right Finger Ring + Curved Tang (starts -2.5°, micro-closes to 0°) */}
         <motion.g
           style={{ transformOrigin: '100px 108px' }}
-          initial={isIntro ? { rotate: 0 } : false}
-          animate={isIntro ? { rotate: [0, -6, 0] } : undefined}
+          initial={isIntro ? { rotate: -2.5 } : false}
+          animate={isIntro ? { rotate: 0 } : undefined}
           transition={
             isIntro
               ? {
-                  duration: 0.46,
-                  delay: 0.44,
-                  times: [0, 0.48, 1],
-                  ease: [0.22, 1, 0.36, 1],
+                  duration: closeDuration,
+                  delay: fillDelay,
+                  ease: LUXURY_EASE,
                 }
               : undefined
           }
@@ -211,7 +269,7 @@ export const TahdeebShearsSVG: React.FC<TahdeebShearsSVGProps> = ({
           <motion.g
             initial={isIntro ? { opacity: 0 } : false}
             animate={isIntro ? { opacity: 1 } : undefined}
-            transition={isIntro ? { duration: 0.34, delay: 0.56, ease: 'easeOut' } : undefined}
+            transition={isIntro ? { duration: fillDuration, delay: fillDelay, ease: LUXURY_EASE } : undefined}
           >
             <path
               d={`${FRONT_HALF_OUTLINE} ${FRONT_RING_HOLE}`}
@@ -254,32 +312,77 @@ export const TahdeebShearsSVG: React.FC<TahdeebShearsSVGProps> = ({
             />
           </motion.g>
 
-          {/* Hairline Brass Contour Trace (Phase 1: 0.00s -> 0.45s) */}
+          {/* Phase 1: Soft Golden Glow Trail + Hairline Brass Contour Trace (0ms -> 650ms) */}
           {isIntro && (
-            <motion.path
-              d={FRONT_HALF_OUTLINE}
-              stroke="#DFC487"
-              strokeWidth="1.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              fill="none"
-              initial={{ pathLength: 0, opacity: 1 }}
-              animate={{ pathLength: 1, opacity: [1, 1, 0.25] }}
-              transition={{
-                pathLength: { duration: 0.45, ease: [0.32, 0.72, 0, 1] },
-                opacity: { duration: 0.9, times: [0, 0.65, 1] },
-              }}
-            />
+            <>
+              <motion.path
+                d={FRONT_HALF_OUTLINE}
+                stroke="#DFC487"
+                strokeWidth="3.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                fill="none"
+                initial={{ pathLength: 0, opacity: 0.24 }}
+                animate={{ pathLength: 1, opacity: 0 }}
+                transition={{
+                  pathLength: { duration: traceDuration, ease: LUXURY_EASE },
+                  opacity: { duration: fillDuration, delay: fillDelay, ease: LUXURY_EASE },
+                }}
+              />
+              <motion.path
+                d={FRONT_RING_HOLE}
+                stroke="#DFC487"
+                strokeWidth="3.0"
+                strokeLinecap="round"
+                fill="none"
+                initial={{ pathLength: 0, opacity: 0.2 }}
+                animate={{ pathLength: 1, opacity: 0 }}
+                transition={{
+                  pathLength: { duration: traceDuration, ease: LUXURY_EASE },
+                  opacity: { duration: fillDuration, delay: fillDelay, ease: LUXURY_EASE },
+                }}
+              />
+              <motion.path
+                d={FRONT_HALF_OUTLINE}
+                stroke="#DFC487"
+                strokeWidth="1.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                fill="none"
+                initial={{ pathLength: 0, opacity: 1 }}
+                animate={{ pathLength: 1, opacity: 0.22 }}
+                transition={{
+                  pathLength: { duration: traceDuration, ease: LUXURY_EASE },
+                  opacity: { duration: fillDuration, delay: fillDelay, ease: LUXURY_EASE },
+                }}
+              />
+              <motion.path
+                d={FRONT_RING_HOLE}
+                stroke="#DFC487"
+                strokeWidth="1.05"
+                strokeLinecap="round"
+                fill="none"
+                initial={{ pathLength: 0, opacity: 1 }}
+                animate={{ pathLength: 1, opacity: 0.18 }}
+                transition={{
+                  pathLength: { duration: traceDuration, ease: LUXURY_EASE },
+                  opacity: { duration: fillDuration, delay: fillDelay, ease: LUXURY_EASE },
+                }}
+              />
+            </>
           )}
         </motion.g>
 
         {/* Subtle brass outer contour refinement */}
-        <path
+        <motion.path
           d={FRONT_HALF_OUTLINE}
           stroke={`url(#${gradRim})`}
           strokeWidth="0.45"
-          strokeOpacity={isIntro ? 0.5 : 0.45}
           fill="none"
+          initial={isIntro ? { opacity: 0 } : false}
+          animate={isIntro ? { opacity: 0.5 } : undefined}
+          style={!isIntro ? { opacity: 0.45 } : undefined}
+          transition={isIntro ? { duration: fillDuration, delay: fillDelay, ease: LUXURY_EASE } : undefined}
         />
 
         {/* CENTRAL BRASS PIVOT SCREW */}
@@ -287,7 +390,11 @@ export const TahdeebShearsSVG: React.FC<TahdeebShearsSVGProps> = ({
           style={{ transformOrigin: '100px 108px' }}
           initial={isIntro ? { opacity: 0, scale: 0.6 } : false}
           animate={isIntro ? { opacity: 1, scale: 1 } : undefined}
-          transition={isIntro ? { duration: 0.3, delay: 0.52, ease: [0.22, 1, 0.36, 1] } : undefined}
+          transition={
+            isIntro
+              ? { duration: fastLock ? 0.16 : 0.28, delay: fastLock ? 0 : 0.56, ease: LUXURY_EASE }
+              : undefined
+          }
         >
           {/* Recessed bevel ring */}
           <circle cx="100" cy="108" r="8.2" fill="#3F2D10" />
@@ -315,26 +422,51 @@ export const TahdeebShearsSVG: React.FC<TahdeebShearsSVGProps> = ({
           </g>
         </motion.g>
 
-        {/* PHASE 2: Strictly-Clipped Razor-Edge Specular Glint (0.90s -> 1.65s) */}
-        {isIntro && (
+        {/* PHASE 2: Strictly-Clipped 45° Diagonal Metallic Light Sweep (780ms -> 1240ms) */}
+        {isIntro && !fastLock && (
           <g clipPath={`url(#${clipShears})`} style={{ mixBlendMode: 'screen' }}>
-            <motion.rect
-              x="20"
-              y="220"
-              width="160"
-              height="46"
-              transform="rotate(-14 100 115)"
-              fill={`url(#${gradGlint})`}
-              initial={{ y: 245, opacity: 0 }}
-              animate={{ y: -70, opacity: [0, 0.95, 0.95, 0] }}
+            <motion.g
+              initial={{ x: -170, y: -170, opacity: 0 }}
+              animate={{ x: 170, y: 170, opacity: [0, 0.95, 0.95, 0] }}
               transition={{
-                duration: 0.75,
-                delay: 0.9,
-                times: [0, 0.16, 0.8, 1],
-                ease: [0.35, 0, 0.25, 1],
+                duration: 0.46,
+                delay: 0.78,
+                times: [0, 0.18, 0.82, 1],
+                ease: LUXURY_EASE,
               }}
-            />
+            >
+              <rect
+                x="70"
+                y="-90"
+                width="60"
+                height="410"
+                transform="rotate(45 100 115)"
+                fill={`url(#${gradGlint})`}
+              />
+            </motion.g>
           </g>
+        )}
+
+        {/* PHASE 2: Pinpoint Specular Glint Pulse at Pivot Screw (840ms -> 1160ms) */}
+        {isIntro && !fastLock && (
+          <motion.g
+            style={{ transformOrigin: '100px 108px', mixBlendMode: 'screen' }}
+            initial={{ opacity: 0, scale: 0.3 }}
+            animate={{ opacity: [0, 0.95, 0], scale: [0.3, 1.15, 0] }}
+            transition={{
+              duration: 0.32,
+              delay: 0.84,
+              times: [0, 0.42, 1],
+              ease: LUXURY_EASE,
+            }}
+          >
+            <circle cx="100" cy="108" r="16" fill={`url(#${gradPivotGlow})`} />
+            <path
+              d="M100 94 L101.4 106.6 L114 108 L101.4 109.4 L100 122 L98.6 109.4 L86 108 L98.6 106.6 Z"
+              fill="#FFF9E6"
+              fillOpacity="0.92"
+            />
+          </motion.g>
         )}
       </motion.g>
     </svg>
