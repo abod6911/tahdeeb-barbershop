@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   Bell,
   CalendarCheck,
@@ -41,14 +41,18 @@ interface PopoverAnchor {
   left: number;
   width: number;
   originX: number;
+  originY: number;
   maxHeight: number;
 }
+
+type OverlayPhase = 'closed' | 'open' | 'closing';
 
 const DEFAULT_ANCHOR: PopoverAnchor = {
   top: 72,
   left: 16,
   width: 340,
   originX: 48,
+  originY: -24,
   maxHeight: 600,
 };
 
@@ -57,7 +61,22 @@ function getButtonCenter(el: HTMLElement): { x: number; y: number } {
   return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
 }
 
-export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = false }) => {
+function getPointerOrigin(e: React.MouseEvent<HTMLElement>): { x: number; y: number } {
+  if (e.clientX !== 0 || e.clientY !== 0) {
+    return { x: e.clientX, y: e.clientY };
+  }
+  return getButtonCenter(e.currentTarget);
+}
+
+interface NavbarProps {
+  hideBrandMark?: boolean;
+  onOverlayLockChange?: (locked: boolean) => void;
+}
+
+export const Navbar: React.FC<NavbarProps> = ({
+  hideBrandMark = false,
+  onOverlayLockChange,
+}) => {
   const {
     language,
     dir,
@@ -81,8 +100,8 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
 
   const prefersReduced = useReducedMotion();
 
-  const [notifOpen, setNotifOpen] = useState(false);
-  const [accountOpen, setAccountOpen] = useState(false);
+  const [notifPhase, setNotifPhase] = useState<OverlayPhase>('closed');
+  const [accountPhase, setAccountPhase] = useState<OverlayPhase>('closed');
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [editName, setEditName] = useState(userProfile.name);
   const [editPhone, setEditPhone] = useState(userProfile.phone);
@@ -94,6 +113,22 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
 
   const notifBtnRef = useRef<HTMLButtonElement>(null);
   const accountBtnRef = useRef<HTMLButtonElement>(null);
+  const notifPanelRef = useRef<HTMLDivElement>(null);
+  const accountPanelRef = useRef<HTMLDivElement>(null);
+  const notifBackdropRef = useRef<HTMLDivElement>(null);
+  const accountBackdropRef = useRef<HTMLDivElement>(null);
+  const notifScrollRef = useRef<HTMLDivElement>(null);
+  const accountScrollRef = useRef<HTMLDivElement>(null);
+  const notifCloseTimerRef = useRef<number | null>(null);
+  const accountCloseTimerRef = useRef<number | null>(null);
+  const savedScrollYRef = useRef<number>(0);
+  const scrollLockedRef = useRef<boolean>(false);
+
+  const notifOpen = notifPhase === 'open';
+  const accountOpen = accountPhase === 'open';
+  const notifMounted = notifPhase !== 'closed';
+  const accountMounted = accountPhase !== 'closed';
+  const isAnyOverlayMounted = notifMounted || accountMounted;
 
   const computeAnchor = useCallback(
     (btnEl: HTMLElement | null, desiredWidth: number): PopoverAnchor => {
@@ -111,13 +146,207 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
 
       const top = Math.min(rect.bottom + 10, Math.max(margin, vh - 220));
       const btnCenterX = rect.left + rect.width / 2;
-      const originX = Math.max(20, Math.min(width - 20, btnCenterX - left));
+      const btnCenterY = rect.top + rect.height / 2;
+      const originX = btnCenterX - left;
+      const originY = btnCenterY - top;
       const maxHeight = Math.max(260, vh - top - 14);
 
-      return { top, left, width, originX, maxHeight };
+      return { top, left, width, originX, originY, maxHeight };
     },
     [dir]
   );
+
+  const clearNotifTimer = useCallback(() => {
+    if (notifCloseTimerRef.current !== null) {
+      window.clearTimeout(notifCloseTimerRef.current);
+      notifCloseTimerRef.current = null;
+    }
+  }, []);
+
+  const clearAccountTimer = useCallback(() => {
+    if (accountCloseTimerRef.current !== null) {
+      window.clearTimeout(accountCloseTimerRef.current);
+      accountCloseTimerRef.current = null;
+    }
+  }, []);
+
+  const closeNotif = useCallback(
+    (afterClose?: () => void) => {
+      clearNotifTimer();
+      setNotifPhase((prev) => {
+        if (prev === 'closed') {
+          afterClose?.();
+          return 'closed';
+        }
+        if (prev === 'closing') return prev;
+        // Re-measure exact icon & panel coordinates so exit collapses pixel-accurately into trigger icon
+        if (notifBtnRef.current && notifPanelRef.current) {
+          const btnRect = notifBtnRef.current.getBoundingClientRect();
+          const panelRect = notifPanelRef.current.getBoundingClientRect();
+          setNotifAnchor((curr) => ({
+            ...curr,
+            originX: btnRect.left + btnRect.width / 2 - panelRect.left,
+            originY: btnRect.top + btnRect.height / 2 - panelRect.top,
+          }));
+        }
+        const delay = prefersReduced ? 140 : 395;
+        notifCloseTimerRef.current = window.setTimeout(() => {
+          notifCloseTimerRef.current = null;
+          setNotifPhase('closed');
+          afterClose?.();
+        }, delay);
+        return 'closing';
+      });
+    },
+    [clearNotifTimer, prefersReduced]
+  );
+
+  const closeAccount = useCallback(
+    (afterClose?: () => void) => {
+      clearAccountTimer();
+      setAccountPhase((prev) => {
+        if (prev === 'closed') {
+          afterClose?.();
+          return 'closed';
+        }
+        if (prev === 'closing') return prev;
+        // Re-measure exact icon & panel coordinates so exit collapses pixel-accurately into trigger icon
+        if (accountBtnRef.current && accountPanelRef.current) {
+          const btnRect = accountBtnRef.current.getBoundingClientRect();
+          const panelRect = accountPanelRef.current.getBoundingClientRect();
+          setAccountAnchor((curr) => ({
+            ...curr,
+            originX: btnRect.left + btnRect.width / 2 - panelRect.left,
+            originY: btnRect.top + btnRect.height / 2 - panelRect.top,
+          }));
+        }
+        const delay = prefersReduced ? 140 : 395;
+        accountCloseTimerRef.current = window.setTimeout(() => {
+          accountCloseTimerRef.current = null;
+          setAccountPhase('closed');
+          afterClose?.();
+        }, delay);
+        return 'closing';
+      });
+    },
+    [clearAccountTimer, prefersReduced]
+  );
+
+  // Clean up any pending timers on unmount
+  useEffect(() => {
+    return () => {
+      clearNotifTimer();
+      clearAccountTimer();
+    };
+  }, [clearNotifTimer, clearAccountTimer]);
+
+  // Notify AppShell to apply inert / aria-hidden / pointer-events: none on background wrapper
+  useEffect(() => {
+    onOverlayLockChange?.(isAnyOverlayMounted);
+  }, [isAnyOverlayMounted, onOverlayLockChange]);
+
+  useEffect(() => {
+    return () => {
+      onOverlayLockChange?.(false);
+    };
+  }, [onOverlayLockChange]);
+
+  // Rock-solid iOS Safari + Mobile background scroll lock while popover is mounted (including exit animation)
+  useEffect(() => {
+    const html = document.documentElement;
+    const body = document.body;
+
+    if (isAnyOverlayMounted && !scrollLockedRef.current) {
+      scrollLockedRef.current = true;
+      const scrollY = window.scrollY || html.scrollTop || 0;
+      savedScrollYRef.current = scrollY;
+
+      html.style.overflow = 'hidden';
+      html.style.overscrollBehavior = 'none';
+
+      body.style.position = 'fixed';
+      body.style.top = `-${scrollY}px`;
+      body.style.left = '0';
+      body.style.right = '0';
+      body.style.width = '100%';
+      body.style.overflow = 'hidden';
+    } else if (!isAnyOverlayMounted && scrollLockedRef.current) {
+      scrollLockedRef.current = false;
+      const restoreY = savedScrollYRef.current;
+
+      body.style.position = '';
+      body.style.top = '';
+      body.style.left = '';
+      body.style.right = '';
+      body.style.width = '';
+      body.style.overflow = '';
+
+      html.style.overflow = '';
+      html.style.overscrollBehavior = '';
+
+      const prevBehavior = html.style.scrollBehavior;
+      html.style.scrollBehavior = 'auto';
+      window.scrollTo({ top: restoreY, behavior: 'instant' as ScrollBehavior });
+      html.style.scrollBehavior = prevBehavior;
+    }
+  }, [isAnyOverlayMounted]);
+
+  // Safety cleanup on unmount if locked
+  useEffect(() => {
+    return () => {
+      if (scrollLockedRef.current) {
+        scrollLockedRef.current = false;
+        const restoreY = savedScrollYRef.current;
+        const html = document.documentElement;
+        const body = document.body;
+        body.style.position = '';
+        body.style.top = '';
+        body.style.left = '';
+        body.style.right = '';
+        body.style.width = '';
+        body.style.overflow = '';
+        html.style.overflow = '';
+        html.style.overscrollBehavior = '';
+        html.style.scrollBehavior = 'auto';
+        window.scrollTo({ top: restoreY, behavior: 'instant' as ScrollBehavior });
+        html.style.scrollBehavior = '';
+      }
+    };
+  }, []);
+
+  // Prevent touchmove scroll chaining on backdrop overlays & non-overflowing modal scroll containers
+  useEffect(() => {
+    if (!isAnyOverlayMounted) return;
+
+    const preventTouch = (e: TouchEvent) => {
+      e.preventDefault();
+    };
+    const preventNonScrollableTouch = (el: HTMLDivElement | null) => (e: TouchEvent) => {
+      if (!el || el.scrollHeight <= el.clientHeight) {
+        e.preventDefault();
+      }
+    };
+
+    const acctBackdrop = accountBackdropRef.current;
+    const ntfBackdrop = notifBackdropRef.current;
+    const acctScroll = accountScrollRef.current;
+    const ntfScroll = notifScrollRef.current;
+
+    const acctScrollHandler = preventNonScrollableTouch(acctScroll);
+    const ntfScrollHandler = preventNonScrollableTouch(ntfScroll);
+
+    acctBackdrop?.addEventListener('touchmove', preventTouch, { passive: false });
+    ntfBackdrop?.addEventListener('touchmove', preventTouch, { passive: false });
+    acctScroll?.addEventListener('touchmove', acctScrollHandler, { passive: false });
+    ntfScroll?.addEventListener('touchmove', ntfScrollHandler, { passive: false });
+
+    return () => {
+      acctBackdrop?.removeEventListener('touchmove', preventTouch);
+      ntfBackdrop?.removeEventListener('touchmove', preventTouch);
+      acctScroll?.removeEventListener('touchmove', acctScrollHandler);
+      ntfScroll?.removeEventListener('touchmove', ntfScrollHandler);
+    };
+  }, [isAnyOverlayMounted, accountPhase, notifPhase]);
 
   useEffect(() => {
     setEditName(userProfile.name);
@@ -126,63 +355,67 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
 
   // Keep anchor locked on viewport resize
   useEffect(() => {
-    if (!accountOpen && !notifOpen) return;
+    if (!accountMounted && !notifMounted) return;
     const onResize = () => {
-      if (accountOpen) setAccountAnchor(computeAnchor(accountBtnRef.current, 356));
-      if (notifOpen) setNotifAnchor(computeAnchor(notifBtnRef.current, 344));
+      if (accountMounted) setAccountAnchor(computeAnchor(accountBtnRef.current, 356));
+      if (notifMounted) setNotifAnchor(computeAnchor(notifBtnRef.current, 344));
     };
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
-  }, [accountOpen, notifOpen, computeAnchor]);
+  }, [accountMounted, notifMounted, computeAnchor]);
 
-  // Escape key closes open popover cleanly
+  // Escape key closes open popover smoothly with exit animation
   useEffect(() => {
     if (!accountOpen && !notifOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setAccountOpen(false);
-        setNotifOpen(false);
+        if (accountOpen) closeAccount();
+        if (notifOpen) closeNotif();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [accountOpen, notifOpen]);
+  }, [accountOpen, notifOpen, closeAccount, closeNotif]);
 
   // Register unified back handlers for swipe-back / header back button
   useEffect(() => {
     if (!notifOpen) return;
     return registerBackHandler('navbar-notif-popover', () => {
-      setNotifOpen(false);
+      closeNotif();
       return true;
     });
-  }, [notifOpen, registerBackHandler]);
+  }, [notifOpen, registerBackHandler, closeNotif]);
 
   useEffect(() => {
     if (!accountOpen) return;
     return registerBackHandler('navbar-account-popover', () => {
-      setAccountOpen(false);
+      closeAccount();
       return true;
     });
-  }, [accountOpen, registerBackHandler]);
+  }, [accountOpen, registerBackHandler, closeAccount]);
 
   const handleToggleNotif = () => {
     if (notifOpen) {
-      setNotifOpen(false);
+      closeNotif();
       return;
     }
+    clearNotifTimer();
+    clearAccountTimer();
+    setAccountPhase('closed');
     setNotifAnchor(computeAnchor(notifBtnRef.current, 344));
-    setAccountOpen(false);
-    setNotifOpen(true);
+    setNotifPhase('open');
   };
 
   const handleToggleAccount = () => {
     if (accountOpen) {
-      setAccountOpen(false);
+      closeAccount();
       return;
     }
+    clearAccountTimer();
+    clearNotifTimer();
+    setNotifPhase('closed');
     setAccountAnchor(computeAnchor(accountBtnRef.current, 356));
-    setNotifOpen(false);
-    setAccountOpen(true);
+    setAccountPhase('open');
   };
 
   const handleSaveProfile = (e: React.FormEvent) => {
@@ -195,18 +428,10 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
     }
     setProfileErr({});
     updateUserProfile({ name: editName.trim(), phone: editPhone.trim() });
-    setAccountOpen(false);
+    closeAccount();
   };
 
   const ForwardChevron = dir === 'rtl' ? ChevronLeft : ChevronRight;
-
-  const panelOpenTransition = prefersReduced
-    ? { duration: 0.15 }
-    : { duration: 0.52, ease: [0.22, 1, 0.36, 1] as const };
-
-  const panelCloseTransition = prefersReduced
-    ? { duration: 0.12 }
-    : { duration: 0.44, ease: [0.32, 0.72, 0, 1] as const };
 
   const renderNotificationsPanel = () => (
     <div className="flex max-h-full flex-col overflow-hidden">
@@ -241,7 +466,7 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
           )}
           <button
             type="button"
-            onClick={() => setNotifOpen(false)}
+            onClick={() => closeNotif()}
             aria-label={language === 'ar' ? 'إغلاق الإشعارات' : 'Close notifications'}
             className="btn-glass flex h-9 w-9 items-center justify-center rounded-full"
           >
@@ -251,9 +476,10 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
       </div>
 
       <motion.div
+        ref={notifScrollRef}
         initial={prefersReduced ? false : { opacity: 0, y: 6 }}
-        animate={{ opacity: 1, y: 0, transition: { duration: 0.34, delay: 0.1 } }}
-        exit={{ opacity: 0, transition: { duration: 0.15 } }}
+        animate={{ opacity: 1, y: 0, transition: { duration: 0.34, delay: 0.08 } }}
+        style={{ overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch' }}
         className="flex-1 space-y-2.5 overflow-y-auto overscroll-contain p-4"
       >
         {notifications.length === 0 ? (
@@ -266,7 +492,7 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
               key={n.id}
               type="button"
               onClick={() => {
-                setNotifOpen(false);
+                closeNotif();
                 if (n.targetTab && n.targetTab !== 'not-found') {
                   navigateTo(n.targetTab);
                 }
@@ -324,7 +550,7 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
         </div>
         <button
           type="button"
-          onClick={() => setAccountOpen(false)}
+          onClick={() => closeAccount()}
           aria-label={language === 'ar' ? 'إغلاق الحساب' : 'Close account menu'}
           className="btn-glass flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
         >
@@ -333,12 +559,15 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
       </div>
 
       {/* Scrollable Inner Body with Staggered Luxury Reveal */}
-      <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-5">
+      <div
+        ref={accountScrollRef}
+        style={{ overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch' }}
+        className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-5"
+      >
         {/* KPI Row */}
         <motion.div
           initial={prefersReduced ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0, transition: { duration: 0.34, delay: 0.08 } }}
-          exit={{ opacity: 0, transition: { duration: 0.14 } }}
           className="grid grid-cols-2 gap-3"
         >
           <div className="rounded-2xl bg-[var(--bg-subtle)] p-3.5 ring-1 ring-[var(--divider)]">
@@ -353,7 +582,7 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
           <button
             type="button"
             onClick={() => {
-              setAccountOpen(false);
+              closeAccount();
               navigateTo('bookings');
             }}
             className="rounded-2xl bg-[var(--bg-subtle)] p-3.5 text-start ring-1 ring-[var(--divider)] transition hover:bg-[var(--bg-elevated)]"
@@ -368,11 +597,10 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
           </button>
         </motion.div>
 
-        {/* Gliding Segmented Dark / Light Switcher with Radial Wave Origin */}
+        {/* Segmented Dark / Light Switcher — Instant synchronous pill snapshot with exact pointer wave origin */}
         <motion.div
           initial={prefersReduced ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0, transition: { duration: 0.34, delay: 0.13 } }}
-          exit={{ opacity: 0, transition: { duration: 0.14 } }}
         >
           <p className="mb-2 text-[11px] font-semibold text-[var(--text-muted)]">
             {language === 'ar' ? 'المظهر' : 'Appearance'}
@@ -380,21 +608,20 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
           <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-[var(--bg-subtle)] p-1.5 ring-1 ring-[var(--divider)]">
             <button
               type="button"
-              onClick={(e) => setTheme('dark', getButtonCenter(e.currentTarget))}
+              onClick={(e) => setTheme('dark', getPointerOrigin(e))}
               className={`relative flex min-h-[42px] items-center justify-center gap-2 rounded-xl text-xs font-bold transition-colors ${
                 theme === 'dark' ? 'text-white' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
               }`}
             >
               {theme === 'dark' && (
-                <motion.span
-                  layoutId="themeSegmentPill"
-                  transition={{ type: 'spring', stiffness: 280, damping: 28 }}
+                <span
+                  aria-hidden="true"
                   className="absolute inset-0 rounded-xl bg-gradient-to-b from-[#27272E] to-[#1A1A20] shadow-[0_6px_16px_-6px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.12)]"
                 />
               )}
               <span className="relative z-10 flex items-center gap-2">
                 <Moon
-                  className={`h-4 w-4 transition-transform duration-300 ${
+                  className={`h-4 w-4 ${
                     theme === 'dark' ? 'scale-105 text-[#E5C98B]' : ''
                   }`}
                   strokeWidth={1.7}
@@ -404,21 +631,20 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
             </button>
             <button
               type="button"
-              onClick={(e) => setTheme('light', getButtonCenter(e.currentTarget))}
+              onClick={(e) => setTheme('light', getPointerOrigin(e))}
               className={`relative flex min-h-[42px] items-center justify-center gap-2 rounded-xl text-xs font-bold transition-colors ${
                 theme === 'light' ? 'text-[#141417]' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
               }`}
             >
               {theme === 'light' && (
-                <motion.span
-                  layoutId="themeSegmentPill"
-                  transition={{ type: 'spring', stiffness: 280, damping: 28 }}
+                <span
+                  aria-hidden="true"
                   className="absolute inset-0 rounded-xl bg-gradient-to-b from-white to-[#F2EFE9] shadow-[0_6px_16px_-6px_rgba(20,20,23,0.18),inset_0_1px_0_rgba(255,255,255,0.95)]"
                 />
               )}
               <span className="relative z-10 flex items-center gap-2">
                 <Sun
-                  className={`h-4 w-4 transition-transform duration-300 ${
+                  className={`h-4 w-4 ${
                     theme === 'light' ? 'scale-105 text-amber-600' : ''
                   }`}
                   strokeWidth={1.7}
@@ -435,7 +661,6 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
           noValidate
           initial={prefersReduced ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0, transition: { duration: 0.34, delay: 0.18 } }}
-          exit={{ opacity: 0, transition: { duration: 0.14 } }}
           className="space-y-2.5"
         >
           <p className="text-[11px] font-semibold text-[var(--text-muted)]">
@@ -522,14 +747,13 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
         <motion.div
           initial={prefersReduced ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0, transition: { duration: 0.34, delay: 0.22 } }}
-          exit={{ opacity: 0, transition: { duration: 0.14 } }}
           className="space-y-1 pt-3"
           style={{ borderTop: '1px solid var(--divider)' }}
         >
           <button
             type="button"
             onClick={() => {
-              setAccountOpen(false);
+              closeAccount();
               navigateTo('bookings');
             }}
             className="group flex min-h-[46px] w-full items-center gap-3 rounded-2xl px-2 text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] sm:min-h-[42px] sm:text-xs"
@@ -547,7 +771,7 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
           <button
             type="button"
             onClick={() => {
-              setAccountOpen(false);
+              closeAccount();
               navigateTo('admin');
             }}
             className="group flex min-h-[46px] w-full items-center gap-3 rounded-2xl px-2 text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] sm:min-h-[42px] sm:text-xs"
@@ -565,7 +789,7 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
           <button
             type="button"
             onClick={() => {
-              setAccountOpen(false);
+              closeAccount();
               navigateTo('privacy');
             }}
             className="group flex min-h-[46px] w-full items-center gap-3 rounded-2xl px-2 text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] sm:hidden"
@@ -582,7 +806,7 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
           <button
             type="button"
             onClick={() => {
-              setAccountOpen(false);
+              closeAccount();
               setResetConfirmOpen(true);
             }}
             className="group flex min-h-[46px] w-full items-center gap-3 rounded-2xl px-2 text-sm font-medium text-[var(--accent-text)] hover:bg-[var(--accent-soft)] sm:min-h-[42px] sm:text-xs"
@@ -691,7 +915,7 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
               >
                 <button
                   type="button"
-                  onClick={(e) => toggleTheme(getButtonCenter(e.currentTarget))}
+                  onClick={(e) => toggleTheme(getPointerOrigin(e))}
                   aria-label={
                     theme === 'dark'
                       ? language === 'ar'
@@ -774,11 +998,12 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
         </div>
       </header>
 
-      {/* Apple-Style Trigger-Origin Morphing Portals (Mobile + Desktop Unified) */}
+      {/* macOS-Style Trigger-Origin Morphing Portals (Explicit open/closing state machine for guaranteed exit animation) */}
       {typeof document !== 'undefined' &&
+        (notifMounted || accountMounted) &&
         createPortal(
-          <AnimatePresence>
-            {notifOpen && (
+          <>
+            {notifMounted && (
               <div
                 key="notif-portal"
                 className="fixed inset-0 z-[105]"
@@ -786,43 +1011,73 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
                 aria-modal="true"
                 aria-label={UI_TEXT.header.notifications[language]}
                 data-swipe-ignore="true"
+                style={{ pointerEvents: notifPhase === 'closing' ? 'none' : 'auto' }}
               >
                 <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1, transition: { duration: 0.4, ease: [0.22, 1, 0.36, 1] } }}
-                  exit={{ opacity: 0, transition: { duration: 0.32, ease: [0.32, 0.72, 0, 1] } }}
-                  onClick={() => setNotifOpen(false)}
-                  className="fixed inset-0 bg-black/45 backdrop-blur-[6px]"
+                  ref={notifBackdropRef}
+                  initial={{
+                    opacity: 0,
+                    backdropFilter: 'blur(0px)',
+                  }}
+                  animate={
+                    notifPhase === 'open'
+                      ? {
+                          opacity: 1,
+                          backdropFilter: 'blur(8px)',
+                        }
+                      : {
+                          opacity: 0,
+                          backdropFilter: 'blur(0px)',
+                        }
+                  }
+                  transition={
+                    notifPhase === 'open'
+                      ? { duration: 0.32, ease: [0.22, 1, 0.36, 1] }
+                      : { duration: 0.32, ease: [0.32, 0.72, 0, 1] }
+                  }
+                  onClick={() => closeNotif()}
+                  style={{
+                    touchAction: 'none',
+                    overscrollBehavior: 'none',
+                    transform: 'translateZ(0)',
+                  }}
+                  className="fixed inset-0 bg-black/45"
                 />
                 <motion.div
+                  ref={notifPanelRef}
                   style={{
                     top: notifAnchor.top,
                     left: notifAnchor.left,
                     width: notifAnchor.width,
                     maxHeight: notifAnchor.maxHeight,
-                    transformOrigin: `${notifAnchor.originX}px -8px`,
+                    transformOrigin: `${notifAnchor.originX}px ${notifAnchor.originY}px`,
+                    willChange: 'transform, opacity',
                   }}
                   initial={
                     prefersReduced
                       ? { opacity: 0 }
-                      : { opacity: 0, scale: 0.28, y: -14, filter: 'blur(10px)' }
+                      : { opacity: 0, scale: 0.16, filter: 'blur(4px)' }
                   }
-                  animate={{
-                    opacity: 1,
-                    scale: 1,
-                    y: 0,
-                    filter: 'blur(0px)',
-                    transition: panelOpenTransition,
-                  }}
-                  exit={
-                    prefersReduced
-                      ? { opacity: 0, transition: { duration: 0.12 } }
+                  animate={
+                    notifPhase === 'open'
+                      ? prefersReduced
+                        ? { opacity: 1 }
+                        : { opacity: 1, scale: 1, filter: 'blur(0px)' }
+                      : prefersReduced
+                      ? { opacity: 0 }
+                      : { opacity: 0, scale: 0.16, filter: 'blur(4px)' }
+                  }
+                  transition={
+                    notifPhase === 'open'
+                      ? prefersReduced
+                        ? { duration: 0.14 }
+                        : { duration: 0.42, ease: [0.22, 1, 0.36, 1] }
+                      : prefersReduced
+                      ? { duration: 0.12 }
                       : {
-                          opacity: 0,
-                          scale: 0.24,
-                          y: -14,
-                          filter: 'blur(8px)',
-                          transition: panelCloseTransition,
+                          duration: 0.38,
+                          ease: [0.32, 0.72, 0, 1],
+                          opacity: { duration: 0.247, delay: 0.133, ease: [0.32, 0.72, 0, 1] },
                         }
                   }
                   className="fixed z-[110] flex flex-col overflow-hidden rounded-[28px] bg-[var(--bg-surface)]/95 shadow-[0_32px_84px_-18px_rgba(0,0,0,0.78),inset_0_1px_0_rgba(255,255,255,0.09)] ring-1 ring-white/[0.09] backdrop-blur-2xl"
@@ -832,7 +1087,7 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
               </div>
             )}
 
-            {accountOpen && (
+            {accountMounted && (
               <div
                 key="account-portal"
                 className="fixed inset-0 z-[105]"
@@ -840,43 +1095,73 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
                 aria-modal="true"
                 aria-label={UI_TEXT.header.account[language]}
                 data-swipe-ignore="true"
+                style={{ pointerEvents: accountPhase === 'closing' ? 'none' : 'auto' }}
               >
                 <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1, transition: { duration: 0.4, ease: [0.22, 1, 0.36, 1] } }}
-                  exit={{ opacity: 0, transition: { duration: 0.32, ease: [0.32, 0.72, 0, 1] } }}
-                  onClick={() => setAccountOpen(false)}
-                  className="fixed inset-0 bg-black/45 backdrop-blur-[6px]"
+                  ref={accountBackdropRef}
+                  initial={{
+                    opacity: 0,
+                    backdropFilter: 'blur(0px)',
+                  }}
+                  animate={
+                    accountPhase === 'open'
+                      ? {
+                          opacity: 1,
+                          backdropFilter: 'blur(8px)',
+                        }
+                      : {
+                          opacity: 0,
+                          backdropFilter: 'blur(0px)',
+                        }
+                  }
+                  transition={
+                    accountPhase === 'open'
+                      ? { duration: 0.32, ease: [0.22, 1, 0.36, 1] }
+                      : { duration: 0.32, ease: [0.32, 0.72, 0, 1] }
+                  }
+                  onClick={() => closeAccount()}
+                  style={{
+                    touchAction: 'none',
+                    overscrollBehavior: 'none',
+                    transform: 'translateZ(0)',
+                  }}
+                  className="fixed inset-0 bg-black/45"
                 />
                 <motion.div
+                  ref={accountPanelRef}
                   style={{
                     top: accountAnchor.top,
                     left: accountAnchor.left,
                     width: accountAnchor.width,
                     maxHeight: accountAnchor.maxHeight,
-                    transformOrigin: `${accountAnchor.originX}px -8px`,
+                    transformOrigin: `${accountAnchor.originX}px ${accountAnchor.originY}px`,
+                    willChange: 'transform, opacity',
                   }}
                   initial={
                     prefersReduced
                       ? { opacity: 0 }
-                      : { opacity: 0, scale: 0.28, y: -14, filter: 'blur(10px)' }
+                      : { opacity: 0, scale: 0.16, filter: 'blur(4px)' }
                   }
-                  animate={{
-                    opacity: 1,
-                    scale: 1,
-                    y: 0,
-                    filter: 'blur(0px)',
-                    transition: panelOpenTransition,
-                  }}
-                  exit={
-                    prefersReduced
-                      ? { opacity: 0, transition: { duration: 0.12 } }
+                  animate={
+                    accountPhase === 'open'
+                      ? prefersReduced
+                        ? { opacity: 1 }
+                        : { opacity: 1, scale: 1, filter: 'blur(0px)' }
+                      : prefersReduced
+                      ? { opacity: 0 }
+                      : { opacity: 0, scale: 0.16, filter: 'blur(4px)' }
+                  }
+                  transition={
+                    accountPhase === 'open'
+                      ? prefersReduced
+                        ? { duration: 0.14 }
+                        : { duration: 0.42, ease: [0.22, 1, 0.36, 1] }
+                      : prefersReduced
+                      ? { duration: 0.12 }
                       : {
-                          opacity: 0,
-                          scale: 0.24,
-                          y: -14,
-                          filter: 'blur(8px)',
-                          transition: panelCloseTransition,
+                          duration: 0.38,
+                          ease: [0.32, 0.72, 0, 1],
+                          opacity: { duration: 0.247, delay: 0.133, ease: [0.32, 0.72, 0, 1] },
                         }
                   }
                   className="fixed z-[110] flex flex-col overflow-hidden rounded-[28px] bg-[var(--bg-surface)]/95 shadow-[0_32px_84px_-18px_rgba(0,0,0,0.78),inset_0_1px_0_rgba(255,255,255,0.09)] ring-1 ring-white/[0.09] backdrop-blur-2xl"
@@ -885,7 +1170,7 @@ export const Navbar: React.FC<{ hideBrandMark?: boolean }> = ({ hideBrandMark = 
                 </motion.div>
               </div>
             )}
-          </AnimatePresence>,
+          </>,
           document.body
         )}
 

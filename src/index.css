@@ -105,16 +105,24 @@ html[data-theme="light"] {
 }
 
 /* Radial Circular View Transition Wave for Dark / Light Mode */
-html.theme-transitioning::view-transition-old(root),
-html.theme-transitioning::view-transition-new(root) {
+::view-transition-old(root),
+::view-transition-new(root) {
   animation: none;
   mix-blend-mode: normal;
 }
-html.theme-transitioning::view-transition-old(root) {
+::view-transition-old(root) {
   z-index: 1;
 }
-html.theme-transitioning::view-transition-new(root) {
+::view-transition-new(root) {
   z-index: 9999;
+}
+
+/* Capture final theme surfaces & segmented pill instantaneously in View Transition snapshots */
+html.theme-transitioning,
+html.theme-transitioning *,
+html.theme-transitioning *::before,
+html.theme-transitioning *::after {
+  transition: none !important;
 }
 
 @layer base {

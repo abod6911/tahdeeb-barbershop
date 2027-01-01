@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { CheckCircle2 } from 'lucide-react';
 import { BookingProvider, useBooking } from './context/BookingContext';
@@ -56,6 +56,14 @@ const AppShell: React.FC = () => {
   const { activeTab, lastConfirmedBooking, language, toastMessage } = useBooking();
   // Synchronous check avoids any flash of main UI before #050505 intro mounts
   const [introActive, setIntroActive] = useState<boolean>(() => shouldPlayIntro());
+  const [overlayLocked, setOverlayLocked] = useState(false);
+  const bgWrapperRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = bgWrapperRef.current;
+    if (!el) return;
+    el.inert = overlayLocked;
+  }, [overlayLocked]);
 
   const handleIntroComplete = useCallback(() => {
     setIntroActive(false);
@@ -94,27 +102,34 @@ const AppShell: React.FC = () => {
     <div className="app-atmosphere flex min-h-screen w-full flex-col bg-[var(--bg-page)] text-[var(--text-primary)]">
       {introActive && <CinematicLogoIntro onComplete={handleIntroComplete} />}
 
-      <Navbar hideBrandMark={introActive} />
-      <SwipeBackHandler />
+      <Navbar hideBrandMark={introActive} onOverlayLockChange={setOverlayLocked} />
 
-      <main data-swipe-back-surface="true" className="w-full flex-1">
-        <motion.div
-          key={activeTab}
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.16, ease: [0.32, 0.72, 0, 1] }}
-          className="w-full"
-        >
-          <Suspense fallback={<PageFallback />}>{renderPage()}</Suspense>
-        </motion.div>
-      </main>
+      <div
+        ref={bgWrapperRef}
+        aria-hidden={overlayLocked ? 'true' : undefined}
+        className={`flex flex-1 flex-col ${overlayLocked ? 'pointer-events-none select-none' : ''}`}
+      >
+        <SwipeBackHandler />
 
-      <div className={hideFooterOnMobileCheckout ? 'hidden lg:block' : ''}>
-        <Footer />
+        <main data-swipe-back-surface="true" className="w-full flex-1">
+          <motion.div
+            key={activeTab}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.16, ease: [0.32, 0.72, 0, 1] }}
+            className="w-full"
+          >
+            <Suspense fallback={<PageFallback />}>{renderPage()}</Suspense>
+          </motion.div>
+        </main>
+
+        <div className={hideFooterOnMobileCheckout ? 'hidden lg:block' : ''}>
+          <Footer />
+        </div>
+
+        <MobileBottomNav />
+        {!introActive && <CookieConsentBanner />}
       </div>
-
-      <MobileBottomNav />
-      {!introActive && <CookieConsentBanner />}
 
       <AnimatePresence>
         {toastMessage && (

@@ -200,6 +200,9 @@ export const BookingProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [handlerCount, setHandlerCount] = useState(0);
   const activeTabRef = useRef<AppTab>(activeTab);
   activeTabRef.current = activeTab;
+  const activeThemeTransitionRef = useRef<{ skipTransition?: () => void } | null>(null);
+  const fallbackOverlayRef = useRef<HTMLDivElement | null>(null);
+  const themeSeqRef = useRef(0);
   const canGoBack = activeTab !== 'home' || handlerCount > 0;
 
   const dir: 'rtl' | 'ltr' = language === 'ar' ? 'rtl' : 'ltr';
@@ -311,10 +314,26 @@ export const BookingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     []
   );
 
-  // Silky unhurried radial circular theme wave expanding directly from the clicked button
+  // Silky unhurried 720ms radial circular theme wave expanding directly from the pressed point
   const setTheme = useCallback((next: ThemeMode, origin?: { x: number; y: number }) => {
     const root = document.documentElement;
     if (root.dataset.theme === next) return;
+
+    const seq = ++themeSeqRef.current;
+
+    // Cleanly cancel/replace any active transition on rapid double-tap
+    if (activeThemeTransitionRef.current) {
+      try {
+        activeThemeTransitionRef.current.skipTransition?.();
+      } catch {
+        // Ignore if already finished
+      }
+      activeThemeTransitionRef.current = null;
+    }
+    if (fallbackOverlayRef.current) {
+      fallbackOverlayRef.current.remove();
+      fallbackOverlayRef.current = null;
+    }
 
     const prefersReduced =
       typeof window !== 'undefined' &&
@@ -335,7 +354,7 @@ export const BookingProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
     const x = origin ? origin.x : window.innerWidth / 2;
     const y = origin ? origin.y : window.innerHeight / 2;
-    const endRadius = Math.hypot(
+    const maxRadius = Math.hypot(
       Math.max(x, window.innerWidth - x),
       Math.max(y, window.innerHeight - y)
     );
@@ -344,6 +363,7 @@ export const BookingProvider: React.FC<{ children: React.ReactNode }> = ({ child
       startViewTransition?: (cb: () => void) => {
         ready: Promise<void>;
         finished: Promise<void>;
+        skipTransition?: () => void;
       };
     };
 
@@ -356,18 +376,20 @@ export const BookingProvider: React.FC<{ children: React.ReactNode }> = ({ child
             setThemeState(next);
           });
         });
+        activeThemeTransitionRef.current = transition;
 
         transition.ready
           .then(() => {
+            if (themeSeqRef.current !== seq) return;
             document.documentElement.animate(
               {
                 clipPath: [
                   `circle(0px at ${x}px ${y}px)`,
-                  `circle(${endRadius}px at ${x}px ${y}px)`,
+                  `circle(${maxRadius}px at ${x}px ${y}px)`,
                 ],
               },
               {
-                duration: 680,
+                duration: 720,
                 easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
                 pseudoElement: '::view-transition-new(root)',
               }
@@ -378,15 +400,22 @@ export const BookingProvider: React.FC<{ children: React.ReactNode }> = ({ child
           });
 
         transition.finished.finally(() => {
-          root.classList.remove('theme-transitioning');
+          if (themeSeqRef.current === seq) {
+            root.classList.remove('theme-transitioning');
+            activeThemeTransitionRef.current = null;
+          }
         });
         return;
       } catch {
-        root.classList.remove('theme-transitioning');
+        if (themeSeqRef.current === seq) {
+          root.classList.remove('theme-transitioning');
+          activeThemeTransitionRef.current = null;
+        }
       }
     }
 
     // Fallback circular clip-path wave overlay for browsers without View Transitions API
+    root.classList.add('theme-transitioning');
     const overlay = document.createElement('div');
     overlay.setAttribute('aria-hidden', 'true');
     overlay.style.position = 'fixed';
@@ -396,16 +425,18 @@ export const BookingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     overlay.style.backgroundColor = next === 'dark' ? '#0B0B0D' : '#F6F4F0';
     overlay.style.clipPath = `circle(0px at ${x}px ${y}px)`;
     document.body.appendChild(overlay);
+    fallbackOverlayRef.current = overlay;
 
     const expand = overlay.animate(
       [
         { clipPath: `circle(0px at ${x}px ${y}px)` },
-        { clipPath: `circle(${endRadius}px at ${x}px ${y}px)` },
+        { clipPath: `circle(${maxRadius}px at ${x}px ${y}px)` },
       ],
-      { duration: 520, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
+      { duration: 720, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
     );
 
     expand.onfinish = () => {
+      if (themeSeqRef.current !== seq) return;
       root.dataset.theme = next;
       setThemeState(next);
       const fade = overlay.animate([{ opacity: 1 }, { opacity: 0 }], {
@@ -413,7 +444,13 @@ export const BookingProvider: React.FC<{ children: React.ReactNode }> = ({ child
         easing: 'cubic-bezier(0.32, 0.72, 0, 1)',
         fill: 'forwards',
       });
-      fade.onfinish = () => overlay.remove();
+      fade.onfinish = () => {
+        overlay.remove();
+        if (themeSeqRef.current === seq) {
+          fallbackOverlayRef.current = null;
+          root.classList.remove('theme-transitioning');
+        }
+      };
     };
   }, []);
 
